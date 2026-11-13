@@ -303,19 +303,34 @@ fn build_and_install(
 ) -> Result<()> {
     let dir = clone_dir(base);
     msg(&format!("Building {base}"));
-    let mut cmd = Command::new("makepkg");
-    cmd.current_dir(&dir).args(["--syncdeps", "--force"]);
-    if opts.clean {
-        cmd.arg("--cleanbuild");
-    }
-    if opts.nocheck {
-        cmd.arg("--nocheck");
-    }
-    if util::noconfirm() {
-        cmd.arg("--noconfirm");
-    }
-    if !cmd.status().context("failed to run makepkg")?.success() {
-        bail!("makepkg failed for {base}");
+    let makepkg = |clean: bool| -> Result<bool> {
+        let mut cmd = Command::new("makepkg");
+        cmd.current_dir(&dir).args(["--syncdeps", "--force"]);
+        if clean {
+            cmd.arg("--cleanbuild");
+        }
+        if opts.nocheck {
+            cmd.arg("--nocheck");
+        }
+        if util::noconfirm() {
+            cmd.arg("--noconfirm");
+        }
+        Ok(cmd.status().context("failed to run makepkg")?.success())
+    };
+    // A reused src/ keeps untracked leftovers of earlier builds (old wheels,
+    // objects...), a common cause of failures that a clean build fixes.
+    let reused = !opts.clean && dir.join("src").exists();
+    if !makepkg(opts.clean)? {
+        if !reused {
+            bail!("makepkg failed for {base}");
+        }
+        util::warn(&format!(
+            "the build of {base} reused files left by a previous build, which may be the cause"
+        ));
+        if !util::ask("Retry with a clean build (makepkg --cleanbuild)?", true)? || !makepkg(true)?
+        {
+            bail!("makepkg failed for {base}");
+        }
     }
 
     let out = Command::new("makepkg")
