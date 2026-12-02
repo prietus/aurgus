@@ -33,6 +33,7 @@ pub fn dispatch(mut args: Args) -> Result<i32> {
             sysupgrade(&args)
         }
         None if args.targets[0] == "audit" => audit_cmd(&args.targets[1..]),
+        None if args.targets[0] == "history" => crate::history::run(&args.targets[1..]),
         None => interactive(&args),
         Some('S') => sync(&args),
         Some('Q') => query(&args),
@@ -145,6 +146,18 @@ fn clean_builds() -> Result<()> {
     if dir.exists()
         && util::ask(
             &format!("Remove AUR build directories in {}?", dir.display()),
+            true,
+        )?
+    {
+        std::fs::remove_dir_all(&dir)?;
+    }
+    let dir = crate::archive::dir();
+    if dir.exists()
+        && util::ask(
+            &format!(
+                "Remove packages downloaded from the archive in {}?",
+                dir.display()
+            ),
             true,
         )?
     {
@@ -744,6 +757,12 @@ AUR-aware operations:
   -Ps              statistics about installed AUR packages
   -Pc [prefix]     package names for shell completion (repos + local AUR index)
   audit <pkg|dir>  audit an AUR package or a local PKGBUILD without building
+  history [N|all]  transactions recorded in pacman's log
+  history info <id>      what a transaction changed
+  history rollback <id>  return to the package versions right after <id>,
+                         using files still in the caches or, failing
+                         that, from the package archive
+  history undo     revert the last transaction
 
 aurgus options:
   --aur / --repo   only act on the AUR / the repositories

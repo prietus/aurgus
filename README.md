@@ -77,10 +77,11 @@ pacman (with `sudo` when needed, never run aurgus as root).
 | `aurgus -Ss foo` | Search (local index; falls back to the RPC when stale) |
 | `aurgus -Si foo` | Package info, with review hints |
 | `aurgus -Qu` / `-Qua` | List upgrades / only AUR upgrades (`--devel` for `-git`) |
-| `aurgus -Sc` | Clean pacman's cache and aurgus build directories |
+| `aurgus -Sc` | Clean pacman's cache, aurgus build directories and archive downloads |
 | `aurgus -G foo` | Clone the AUR repository into the current directory |
 | `aurgus -Ps` | Statistics about installed AUR packages |
 | `aurgus audit foo ./dir` | Audit an AUR package or a local PKGBUILD directory (exit 2 on high findings) |
+| `aurgus history` | Transactions from pacman's log; `info`, `rollback` and `undo` below |
 | `aurgus --gendb` | Record current upstream commits of installed `-git` packages |
 
 Options: `--aur` / `--repo` restrict an operation to one side; `--noreview`
@@ -106,6 +107,40 @@ that overrides the configuration file. `--ignore` and pacman.conf's
 the files in your pager. Approving records the commit; a package that has
 not changed since is not asked about again.
 
+### History and rollback
+
+```
+aurgus history              # last 20 transactions (history 50, history all)
+aurgus history info 124     # what transaction 124 changed (or: info last)
+aurgus history rollback 120 # back to the package versions right after 120
+aurgus history undo         # revert the last transaction
+```
+
+The history is read from pacman's log, so it also covers what was done with
+plain pacman before aurgus was installed. Ids count the transactions that
+changed at least one package.
+
+`rollback` returns to a state the system really was in: it reverts every
+transaction after the given one, comparing against what is installed now.
+Old versions come from pacman's cache and, for AUR packages, from the build
+directories of aurgus, yay and paru. Repository packages that are no longer on disk are
+looked up in the [Arch Linux Archive](https://archive.archlinux.org) and,
+once you accept the plan, downloaded together with their signature, which
+must verify against pacman's keyring or the rollback stops. If any file
+cannot be found it lists them and changes nothing. You see the full plan
+and are asked once; under `--noconfirm` it never proceeds.
+
+The official archive only carries x86_64 packages, so on other
+architectures there is no download fallback unless you set `archive` to a
+mirror with the same layout. AUR packages are never in an archive: they
+can only come from a build that is still in the build directory.
+
+It reverts package versions only, not configuration files or whatever
+install scripts migrated. Packages that have to be installed again become
+explicitly installed, because the log does not record the install reason.
+And the next `-Syu` will upgrade everything again unless you hold the
+packages with `--ignore` or `IgnorePkg`.
+
 ## Configuration
 
 `~/.config/aurgus/aurgus.conf` (or `$XDG_CONFIG_HOME/aurgus/aurgus.conf`),
@@ -124,6 +159,7 @@ mkdir -p ~/.config/aurgus && aurgus --gen-config > ~/.config/aurgus/aurgus.conf
 | `builddir` | where package bases are cloned and built | `~/.cache/aurgus/clone` |
 | `sudo` | privilege elevation command (`doas`, `run0`...) | `sudo` |
 | `pager` | pager for `f` in the review prompt | `$PAGER` or `less` |
+| `archive` | package archive for `history rollback`; `none` disables it | Arch Linux Archive on x86_64, none elsewhere |
 
 Precedence: command line > environment (`AURGUS_SUDO`, `PAGER`) > file >
 defaults. Unknown keys only produce a warning.
@@ -133,6 +169,7 @@ defaults. Unknown keys only produce a warning.
 | Path | Content |
 |---|---|
 | `~/.cache/aurgus/clone/` | Package clones and build output |
+| `~/.cache/aurgus/archive/` | Packages downloaded from the archive for a rollback |
 | `~/.cache/aurgus/index.tsv` | Local AUR index for search and completion |
 | `~/.cache/aurgus/rpc-cache.json` | Cached RPC answers |
 | `~/.local/state/aurgus/reviewed.json` | Commit and maintainer you approved per package base |

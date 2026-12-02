@@ -104,7 +104,7 @@ _aurgus() {
             case $state in
                 first)
                     _alternative \
-                        'commands:command:((audit\:"audit a package or PKGBUILD directory"))' \
+                        'commands:command:((audit\:"audit a package or PKGBUILD directory" history\:"pacman transactions: list, info, rollback, undo"))' \
                         'packages:package:_aurgus_packages' ;;
             esac ;;
     esac

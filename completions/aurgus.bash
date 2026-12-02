@@ -59,7 +59,9 @@ _aurgus() {
             _filedir 'pkg.tar.*' ;;
         P|"")
             if [[ -z $op && $COMP_CWORD -eq 1 ]]; then
-                COMPREPLY=($(compgen -W "audit $(aurgus -Pc "$cur" 2>/dev/null)" -- "$cur"))
+                COMPREPLY=($(compgen -W "audit history $(aurgus -Pc "$cur" 2>/dev/null)" -- "$cur"))
+            elif [[ -z $op && ${COMP_WORDS[1]} == history ]]; then
+                [[ $COMP_CWORD -eq 2 ]] && COMPREPLY=($(compgen -W "list info rollback undo" -- "$cur"))
             elif [[ ${COMP_WORDS[1]} == audit ]]; then
                 _filedir
                 COMPREPLY+=($(aurgus -Pc "$cur" 2>/dev/null))

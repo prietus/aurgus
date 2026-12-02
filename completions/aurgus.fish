@@ -40,6 +40,8 @@ complete -c aurgus -n '__aurgus_op_is S G ""' -a '(__aurgus_packages)'
 complete -c aurgus -n '__aurgus_op_is R Q D T' -a '(__aurgus_installed)'
 complete -c aurgus -n '__aurgus_op_is U' -F
 complete -c aurgus -n 'test -z (__aurgus_op); and test (count (commandline -opc)) -eq 1' -a audit -d 'audit a package or PKGBUILD directory'
+complete -c aurgus -n 'test -z (__aurgus_op); and test (count (commandline -opc)) -eq 1' -a history -d 'pacman transactions: list, info, rollback, undo'
+complete -c aurgus -n 'test -z (__aurgus_op); and test (count (commandline -opc)) -eq 2; and contains -- history (commandline -opc)' -a 'list info rollback undo'
 
 # operations
 complete -c aurgus -n 'test -z (__aurgus_op)' -o S -d 'sync: install from the repos and the AUR'

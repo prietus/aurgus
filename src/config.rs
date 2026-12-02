@@ -21,6 +21,8 @@ pub struct Config {
     pub sudo: Option<String>,
     /// Pager used to view files during review.
     pub pager: Option<String>,
+    /// Package archive for `history rollback` ("none" disables it).
+    pub archive: Option<String>,
 }
 
 pub const EXAMPLE: &str = "\
@@ -48,6 +50,12 @@ pub const EXAMPLE: &str = "\
 
 # Pager used to view PKGBUILDs during review (the PAGER variable overrides it)
 #pager = less
+
+# Package archive that `history rollback` downloads from when an old package
+# is no longer in the local caches; signatures are always verified. On x86_64
+# the default is the Arch Linux Archive; other architectures have none unless
+# you set a URL with the same layout. `none` disables it.
+#archive = https://archive.archlinux.org/packages
 ";
 
 pub fn path() -> PathBuf {
@@ -114,7 +122,8 @@ pub fn parse(text: &str) -> (Config, Vec<String>) {
             "builddir" if !v.is_empty() => c.builddir = Some(expand_tilde(v)),
             "sudo" if !v.is_empty() => c.sudo = Some(v.to_string()),
             "pager" if !v.is_empty() => c.pager = Some(v.to_string()),
-            "builddir" | "sudo" | "pager" => bad(),
+            "archive" if !v.is_empty() => c.archive = Some(v.to_string()),
+            "builddir" | "sudo" | "pager" | "archive" => bad(),
             _ => warnings.push(format!("line {}: unknown option {k}", i + 1)),
         }
     }

@@ -168,14 +168,14 @@ pub fn search(terms: &[String]) -> Result<Vec<RepoHit>> {
     Ok(hits)
 }
 
-/// `IgnorePkg` entries from pacman.conf (Include directives expanded by
+/// Values of a pacman.conf option (Include directives expanded by
 /// pacman-conf). `config` is an alternative --config path.
-pub fn conf_ignorepkg(config: Option<&str>) -> Vec<String> {
+pub fn conf(key: &str, config: Option<&str>) -> Vec<String> {
     let mut cmd = Command::new("pacman-conf");
     if let Some(c) = config {
         cmd.arg("--config").arg(c);
     }
-    cmd.arg("IgnorePkg")
+    cmd.arg(key)
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .output()
@@ -187,6 +187,11 @@ pub fn conf_ignorepkg(config: Option<&str>) -> Vec<String> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// `IgnorePkg` entries from pacman.conf.
+pub fn conf_ignorepkg(config: Option<&str>) -> Vec<String> {
+    conf("IgnorePkg", config)
 }
 
 /// Whether `name` matches any pattern (pacman allows shell globs in IgnorePkg).
