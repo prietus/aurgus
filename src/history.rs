@@ -233,8 +233,84 @@ fn package_files() -> HashMap<String, PathBuf> {
             }
         }
     }
+    index_dir(&kept_dir(), &mut index);
     index_dir(&archive::dir(), &mut index);
     index
+}
+
+/// Where `-Sc` keeps built packages when it removes the build directories.
+pub fn kept_dir() -> PathBuf {
+    util::cache_dir().join("pkg")
+}
+
+/// "foo-bar-1:2.0-1" -> ("foo-bar", "1:2.0-1")
+fn split_key(key: &str) -> Option<(&str, &str)> {
+    let rel = key.rfind('-')?;
+    let ver = key[..rel].rfind('-')?;
+    Some((&key[..ver], &key[ver + 1..]))
+}
+
+/// Of the versions of one package, newest build first, the ones a rollback
+/// may need: the installed one and the newest other. None if the package is
+/// not installed.
+fn worth_keeping<'a>(versions: &[&'a str], current: Option<&str>) -> Vec<&'a str> {
+    let Some(current) = current else {
+        return Vec::new();
+    };
+    let installed = versions.iter().find(|v| **v == current);
+    let previous = versions.iter().find(|v| **v != current);
+    installed.into_iter().chain(previous).copied().collect()
+}
+
+/// Called before the build directories are removed: of every installed
+/// package built there, moves the installed version and the one built
+/// before it to `kept_dir`, so they can still be rolled back to. Anything
+/// older in `kept_dir` is deleted. Returns how many files are kept.
+pub fn keep_built_packages() -> Result<usize> {
+    let kept = kept_dir();
+    let mut found: HashMap<String, PathBuf> = HashMap::new();
+    index_dir(&kept, &mut found);
+    if let Ok(rd) = std::fs::read_dir(util::clone_dir("")) {
+        for e in rd.flatten() {
+            index_dir(&e.path(), &mut found);
+        }
+    }
+    let installed = pacman::installed()?;
+    let mtime = |p: &Path| p.metadata().and_then(|m| m.modified()).ok();
+    let mut by_name: HashMap<&str, Vec<(&str, &PathBuf)>> = HashMap::new();
+    for (key, path) in &found {
+        if let Some((name, version)) = split_key(key) {
+            by_name.entry(name).or_default().push((version, path));
+        }
+    }
+    let mut count = 0;
+    for (name, mut files) in by_name {
+        // Newest build first; the installed one always survives.
+        files.sort_by_key(|(_, p)| std::cmp::Reverse(mtime(p)));
+        let versions: Vec<&str> = files.iter().map(|(v, _)| *v).collect();
+        let wanted = worth_keeping(&versions, installed.get(name).map(String::as_str));
+        for (version, path) in files {
+            let keep = wanted.contains(&version);
+            let in_kept = path.parent() == Some(kept.as_path());
+            if !keep {
+                if in_kept {
+                    std::fs::remove_file(path)?;
+                }
+                continue;
+            }
+            count += 1;
+            if !in_kept {
+                std::fs::create_dir_all(&kept)?;
+                let dest = kept.join(path.file_name().unwrap_or_default());
+                // rename fails across filesystems (a configured builddir).
+                if std::fs::rename(path, &dest).is_err() {
+                    std::fs::copy(path, &dest)
+                        .with_context(|| format!("keeping {}", path.display()))?;
+                }
+            }
+        }
+    }
+    Ok(count)
 }
 
 fn load() -> Result<Vec<Tx>> {
@@ -406,9 +482,29 @@ fn rollback(txs: &[Tx], id: usize) -> Result<i32> {
                 continue;
             }
         }
-        missing.push(format!("{name}-{want}"));
+        missing.push((name.as_str(), want.as_str()));
     }
-    if !missing.is_empty() {
+    // Packages from outside the repositories (AUR, local builds) exist
+    // nowhere else, so the rollback can go on without them if the user
+    // agrees. A repository package that cannot be found is never skipped.
+    let sync = if missing.is_empty() {
+        Default::default()
+    } else {
+        pacman::sync_names()?
+    };
+    let skipped: Vec<&str> = if missing.iter().any(|(n, _)| sync.contains(*n)) {
+        Vec::new()
+    } else {
+        missing.iter().map(|(n, _)| *n).collect()
+    };
+    if plan.remove.is_empty() && skipped.len() == plan.install.len() {
+        util::error("the old versions are no longer on disk and cannot be downloaded:");
+        for (n, v) in &missing {
+            eprintln!("  {n}-{v}");
+        }
+        bail!("cannot roll back to transaction {id}; nothing was changed");
+    }
+    if !missing.is_empty() && skipped.is_empty() {
         util::error(&format!(
             "{} of the {} package files needed are not {}:",
             missing.len(),
@@ -418,8 +514,8 @@ fn rollback(txs: &[Tx], id: usize) -> Result<i32> {
                 None => "on disk, and no package archive is configured",
             }
         ));
-        for m in &missing {
-            eprintln!("  {m}");
+        for (n, v) in &missing {
+            eprintln!("  {n}-{v}");
         }
         bail!("cannot roll back to transaction {id}; nothing was changed");
     }
@@ -439,6 +535,15 @@ fn rollback(txs: &[Tx], id: usize) -> Result<i32> {
         .unwrap_or(0);
     let mut readded = false;
     for (name, cur, want) in &plan.install {
+        if skipped.contains(&name.as_str()) {
+            println!(
+                "  {} {name:<width$}  {}  {}",
+                yellow("keep     "),
+                cur.as_deref().unwrap_or("not installed"),
+                dim(format!("(no package file for {want})"))
+            );
+            continue;
+        }
         let (label, versions) = match cur {
             None => {
                 readded = true;
@@ -475,8 +580,19 @@ fn rollback(txs: &[Tx], id: usize) -> Result<i32> {
             )
         );
     }
+    let question = if skipped.is_empty() {
+        "Proceed with the rollback?"
+    } else {
+        util::warn(&format!(
+            "{} package(s) from outside the repositories stay as they are: their old \
+             package files are gone. They were built against newer versions of what is \
+             being downgraded and may stop working.",
+            skipped.len()
+        ));
+        "Proceed with the rollback without them?"
+    };
     // Default "no", so an unattended run never rolls back.
-    if !util::ask("Proceed with the rollback?", false)? {
+    if !util::ask(question, false)? {
         return Ok(1);
     }
 
@@ -526,9 +642,11 @@ fn rollback(txs: &[Tx], id: usize) -> Result<i32> {
     let held: Vec<&str> = plan
         .install
         .iter()
-        .filter(|(_, cur, want)| {
-            cur.as_ref()
-                .is_some_and(|c| vercmp(want, c) == Ordering::Less)
+        .filter(|(name, cur, want)| {
+            !skipped.contains(&name.as_str())
+                && cur
+                    .as_ref()
+                    .is_some_and(|c| vercmp(want, c) == Ordering::Less)
         })
         .map(|(n, ..)| n.as_str())
         .collect();
@@ -626,6 +744,13 @@ mod tests {
 
     #[test]
     fn package_file_names() {
+        assert_eq!(split_key("foo-bar-1:2.0-1"), Some(("foo-bar", "1:2.0-1")));
+        assert_eq!(split_key("foo"), None);
+        let built = ["3-1", "2-1", "1-1"];
+        assert_eq!(worth_keeping(&built, Some("2-1")), ["2-1", "3-1"]);
+        assert_eq!(worth_keeping(&built, Some("3-1")), ["3-1", "2-1"]);
+        assert_eq!(worth_keeping(&built, Some("9-1")), ["3-1"]);
+        assert!(worth_keeping(&built, None).is_empty());
         assert_eq!(
             file_key("foo-bar-1:2.0-1-x86_64.pkg.tar.zst"),
             Some("foo-bar-1:2.0-1")

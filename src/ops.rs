@@ -113,7 +113,7 @@ fn sync(args: &Args) -> Result<i32> {
     }
     if args.has('c') {
         let code = passthrough(args, true)?;
-        clean_builds()?;
+        clean_builds(args.count('c') > 1)?;
         return Ok(code);
     }
     if args.has('l') || args.has('g') || args.has('p') {
@@ -141,15 +141,40 @@ fn sync(args: &Args) -> Result<i32> {
     install::install(&mut client, &aur, &Opts::from_args(args))
 }
 
-fn clean_builds() -> Result<()> {
+/// `-Sc` removes the build directories but keeps the installed and the
+/// previous package of each AUR package for `history rollback`; `-Scc`
+/// removes those too.
+fn clean_builds(all: bool) -> Result<()> {
     let dir = util::cache_dir().join("clone");
-    if dir.exists()
+    let kept = crate::history::kept_dir();
+    if dir.exists() {
+        let question = if all {
+            format!("Remove AUR build directories in {}?", dir.display())
+        } else {
+            format!(
+                "Remove AUR build directories in {}? (installed and previous packages are kept for rollback)",
+                dir.display()
+            )
+        };
+        if util::ask(&question, true)? {
+            if !all {
+                let n = crate::history::keep_built_packages()?;
+                println!("{n} package file(s) kept in {}", kept.display());
+            }
+            std::fs::remove_dir_all(&dir)?;
+        }
+    }
+    if all
+        && kept.exists()
         && util::ask(
-            &format!("Remove AUR build directories in {}?", dir.display()),
+            &format!(
+                "Remove AUR packages kept for rollback in {}?",
+                kept.display()
+            ),
             true,
         )?
     {
-        std::fs::remove_dir_all(&dir)?;
+        std::fs::remove_dir_all(&kept)?;
     }
     let dir = crate::archive::dir();
     if dir.exists()
@@ -751,7 +776,8 @@ AUR-aware operations:
   -Ss <terms>      search repos and AUR (uses the local index when fresh)
   -Si <pkgs>       package info, with review hints (new, few votes, orphan)
   -Sy / -Syu       refresh (also the local AUR index) / upgrade, AUR included
-  -Sc              clean pacman's cache and aurgus build directories
+  -Sc              clean pacman's cache and aurgus build directories, keeping the
+                   AUR packages a rollback may need (-Scc removes them too)
   -Qu / -Qua       list updates / only AUR updates (--devel: -git packages too)
   -G <pkgs>        clone the AUR git repositories into the current directory
   -Ps              statistics about installed AUR packages

@@ -77,7 +77,7 @@ pacman (with `sudo` when needed, never run aurgus as root).
 | `aurgus -Ss foo` | Search (local index; falls back to the RPC when stale) |
 | `aurgus -Si foo` | Package info, with review hints |
 | `aurgus -Qu` / `-Qua` | List upgrades / only AUR upgrades (`--devel` for `-git`) |
-| `aurgus -Sc` | Clean pacman's cache, aurgus build directories and archive downloads |
+| `aurgus -Sc` | Clean pacman's cache, aurgus build directories and archive downloads; keeps the AUR packages a rollback may need (`-Scc` removes them too) |
 | `aurgus -G foo` | Clone the AUR repository into the current directory |
 | `aurgus -Ps` | Statistics about installed AUR packages |
 | `aurgus audit foo ./dir` | Audit an AUR package or a local PKGBUILD directory (exit 2 on high findings) |
@@ -132,8 +132,16 @@ and are asked once; under `--noconfirm` it never proceeds.
 
 The official archive only carries x86_64 packages, so on other
 architectures there is no download fallback unless you set `archive` to a
-mirror with the same layout. AUR packages are never in an archive: they
-can only come from a build that is still in the build directory.
+mirror with the same layout.
+
+AUR packages are never in an archive: they can only come from a build that
+is still on disk. `-Sc` therefore keeps the installed and the previous
+package of each one in `~/.cache/aurgus/pkg/` when it removes the build
+directories (`-Scc` removes those too). If the old file of an AUR package
+is gone anyway, the plan shows it as `keep` and asks whether to roll back
+the rest without it; it was built against newer libraries than the ones
+being restored, so it may need a rebuild. A missing *repository* package
+is never skipped.
 
 It reverts package versions only, not configuration files or whatever
 install scripts migrated. Packages that have to be installed again become
@@ -169,6 +177,7 @@ defaults. Unknown keys only produce a warning.
 | Path | Content |
 |---|---|
 | `~/.cache/aurgus/clone/` | Package clones and build output |
+| `~/.cache/aurgus/pkg/` | AUR packages kept by `-Sc` for a rollback |
 | `~/.cache/aurgus/archive/` | Packages downloaded from the archive for a rollback |
 | `~/.cache/aurgus/index.tsv` | Local AUR index for search and completion |
 | `~/.cache/aurgus/rpc-cache.json` | Cached RPC answers |
