@@ -1,6 +1,6 @@
 # Maintainer: prietus <prietus@live.com>
 pkgname=aurgus-git
-pkgver=0.1.1
+pkgver=0.2.0
 pkgrel=1
 pkgdesc="AUR helper that audits PKGBUILDs before building them (git version)"
 arch=('x86_64' 'aarch64')
