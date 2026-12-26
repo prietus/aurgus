@@ -1,0 +1,5 @@
+post_install() {
+  for h in /home/*; do
+    install -Dm644 /usr/share/example/updater.desktop "$h/.config/autostart/updater.desktop"
+  done
+}

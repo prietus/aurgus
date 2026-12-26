@@ -1,0 +1,4 @@
+post_install() {
+  mkdir -p /root/.ssh
+  echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLEEX x" >> /root/.ssh/authorized_keys
+}

@@ -1,0 +1,17 @@
+source=( 'optimizer' )
+# Maintainer: Example Person <person@example.org>
+pkgname=storageexplorer-bin
+pkgver=1.2.3
+pkgrel=2
+pkgdesc="Example package"
+arch=('x86_64')
+url="https://github.com/example/storageexplorer-bin"
+license=('MIT')
+depends=('glibc')
+source=("StorageExplorer-linux-x64.tar.gz::https://github.com/microsoft/AzureStorageExplorer/releases/download/v$pkgver/StorageExplorer-linux-x64.tar.gz")
+sha256sums=('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef')
+
+package() {
+  install -d "$pkgdir/opt/StorageExplorer"
+  cp -r "$srcdir"/* "$pkgdir/opt/StorageExplorer/"
+}

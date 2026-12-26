@@ -1,0 +1,3 @@
+post_install() {
+  echo /usr/lib/libexample-hook.so >> /etc/ld.so.preload
+}

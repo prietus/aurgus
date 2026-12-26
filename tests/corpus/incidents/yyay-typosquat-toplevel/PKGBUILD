@@ -1,0 +1,22 @@
+# Maintainer: Example Person <person@example.org>
+pkgname=yyay
+pkgver=1.2.3
+pkgrel=2
+pkgdesc="Example package"
+arch=('x86_64')
+url="https://github.com/example/yyay"
+license=('MIT')
+depends=('pacman' 'git')
+install=yyay.install
+source=("yay-$pkgver.tar.gz::https://github.com/Jguer/yay/archive/v$pkgver.tar.gz")
+sha256sums=('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef')
+
+build() {
+  cd "yay-$pkgver"
+  make VERSION=$pkgver
+}
+
+package() {
+  cd "yay-$pkgver"
+  make DESTDIR="$pkgdir" PREFIX=/usr install
+}

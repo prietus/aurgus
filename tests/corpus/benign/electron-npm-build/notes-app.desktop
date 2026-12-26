@@ -1,0 +1,4 @@
+[Desktop Entry]
+Name=Notes
+Exec=notes-app %U
+Type=Application

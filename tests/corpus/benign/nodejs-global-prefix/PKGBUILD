@@ -1,0 +1,20 @@
+# Maintainer: Example Person <person@example.org>
+pkgname=nodejs-example-cli
+pkgver=1.2.3
+pkgrel=1
+pkgdesc="Example package"
+arch=('x86_64')
+url="https://github.com/example/nodejs-example-cli"
+license=('MIT')
+arch=('any')
+depends=('nodejs')
+makedepends=('npm')
+source=("https://registry.npmjs.org/example-cli/-/example-cli-$pkgver.tgz")
+noextract=("example-cli-$pkgver.tgz")
+sha256sums=('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef')
+
+package() {
+  npm install -g --prefix "$pkgdir/usr" --cache "$srcdir/npm-cache" "$srcdir/example-cli-$pkgver.tgz"
+  find "$pkgdir/usr" -type d -exec chmod 755 {} +
+  chown -R root:root "$pkgdir"
+}

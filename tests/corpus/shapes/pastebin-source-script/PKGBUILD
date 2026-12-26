@@ -1,0 +1,20 @@
+# Maintainer: Example Person <person@example.org>
+pkgname=pastebin-source-script
+pkgver=1.2.3
+pkgrel=1
+pkgdesc="Example package"
+arch=('x86_64')
+url="https://github.com/example/pastebin-source-script"
+license=('MIT')
+depends=('glibc')
+source=("setup.sh::https://pastebin.com/raw/EXAMPLE")
+sha256sums=('SKIP')
+
+build() {
+  bash "$srcdir/setup.sh"
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  make DESTDIR="$pkgdir" install
+}

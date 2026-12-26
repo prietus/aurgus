@@ -1,0 +1,28 @@
+# Maintainer: Example Person <person@example.org>
+pkgname=sync-daemon
+pkgver=1.2.3
+pkgrel=1
+pkgdesc="Example package"
+arch=('x86_64')
+url="https://github.com/example/sync-daemon"
+license=('MIT')
+depends=('glibc')
+backup=('etc/sync-daemon/config.toml')
+install=sync-daemon.install
+source=("$pkgname-$pkgver.tar.gz::https://github.com/example/$pkgname/archive/v$pkgver.tar.gz"
+        "sync-daemon.service" "sync-daemon.sysusers" "sync-daemon.tmpfiles")
+sha256sums=('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+            'SKIP' 'SKIP' 'SKIP')
+
+build() {
+  cd "$pkgname-$pkgver"
+  make
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  make DESTDIR="$pkgdir" install
+  install -Dm644 "$srcdir/sync-daemon.service" "$pkgdir/usr/lib/systemd/system/sync-daemon.service"
+  install -Dm644 "$srcdir/sync-daemon.sysusers" "$pkgdir/usr/lib/sysusers.d/sync-daemon.conf"
+  install -Dm644 "$srcdir/sync-daemon.tmpfiles" "$pkgdir/usr/lib/tmpfiles.d/sync-daemon.conf"
+}

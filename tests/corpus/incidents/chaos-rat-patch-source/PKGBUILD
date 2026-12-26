@@ -1,0 +1,23 @@
+# Maintainer: Example Person <person@example.org>
+pkgname=zen-browser-patched-bin
+pkgver=1.2.3
+pkgrel=2
+pkgdesc="Example package"
+arch=('x86_64')
+url="https://github.com/example/zen-browser-patched-bin"
+license=('MIT')
+depends=('glibc')
+source=("zen.tar.xz::https://github.com/zen-browser/desktop/releases/download/$pkgver/zen.linux-x86_64.tar.xz"
+        "patches::git+https://github.com/attacker-example/zenbrowser-patch.git")
+sha256sums=('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+            'SKIP')
+
+prepare() {
+  cd "$srcdir/patches"
+  bash ./apply.sh
+}
+
+package() {
+  install -d "$pkgdir/opt"
+  cp -r "$srcdir/zen" "$pkgdir/opt/zen-browser"
+}

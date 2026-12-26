@@ -1,0 +1,31 @@
+# Maintainer: Example Person <person@example.org>
+pkgname=notes-app
+pkgver=1.2.3
+pkgrel=1
+pkgdesc="Example package"
+arch=('x86_64')
+url="https://github.com/example/notes-app"
+license=('MIT')
+depends=('electron')
+makedepends=('npm' 'nodejs')
+source=("$pkgname-$pkgver.tar.gz::https://github.com/example/$pkgname/archive/v$pkgver.tar.gz"
+        "$pkgname.desktop" "$pkgname.sh")
+sha256sums=('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+            'abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789'
+            '456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123')
+
+build() {
+  cd "$pkgname-$pkgver"
+  export npm_config_cache="$srcdir/npm-cache"
+  npm ci
+  npm run build
+  npx electron-builder --linux dir -c.electronDist=/usr/lib/electron
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  install -d "$pkgdir/usr/lib/$pkgname"
+  cp -r dist/linux-unpacked/resources "$pkgdir/usr/lib/$pkgname/"
+  install -Dm755 "$srcdir/$pkgname.sh" "$pkgdir/usr/bin/$pkgname"
+  install -Dm644 "$srcdir/$pkgname.desktop" "$pkgdir/usr/share/applications/$pkgname.desktop"
+}

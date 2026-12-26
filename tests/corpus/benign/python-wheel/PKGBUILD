@@ -1,0 +1,29 @@
+# Maintainer: Example Person <person@example.org>
+pkgname=python-example
+pkgver=1.2.3
+pkgrel=1
+pkgdesc="Example package"
+arch=('x86_64')
+url="https://github.com/example/python-example"
+license=('MIT')
+arch=('any')
+depends=('python')
+makedepends=('python-build' 'python-installer' 'python-wheel' 'python-setuptools')
+source=("https://files.pythonhosted.org/packages/source/e/example/example-$pkgver.tar.gz")
+sha256sums=('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef')
+
+build() {
+  cd "example-$pkgver"
+  python -m build --wheel --no-isolation
+}
+
+check() {
+  cd "example-$pkgver"
+  local site=$(python -c "import site; print(site.getsitepackages()[0])")
+  PYTHONPATH="$PWD/build/lib:$site" python -m pytest
+}
+
+package() {
+  cd "example-$pkgver"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+}

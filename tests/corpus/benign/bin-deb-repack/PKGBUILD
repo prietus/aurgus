@@ -1,0 +1,21 @@
+# Maintainer: Example Person <person@example.org>
+pkgname=chat-client-bin
+pkgver=1.2.3
+pkgrel=1
+pkgdesc="Example package"
+arch=('x86_64')
+url="https://github.com/example/chat-client-bin"
+license=('MIT')
+depends=('gtk3' 'nss' 'alsa-lib')
+provides=('chat-client')
+conflicts=('chat-client')
+options=('!strip')
+source=("https://downloads.example.com/linux/deb/chat-client_${pkgver}_amd64.deb")
+sha256sums=('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef')
+
+package() {
+  bsdtar -xf data.tar.xz -C "$pkgdir"
+  chmod 4755 "$pkgdir/opt/chat-client/chrome-sandbox"
+  install -d "$pkgdir/usr/bin"
+  ln -s /opt/chat-client/chat-client "$pkgdir/usr/bin/chat-client"
+}

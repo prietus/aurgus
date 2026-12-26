@@ -1,0 +1,17 @@
+# Maintainer: Example Person <person@example.org>
+pkgname=hyprland-fixes
+pkgver=1.2.3
+pkgrel=2
+pkgdesc="Example package"
+arch=('x86_64')
+url="https://github.com/example/hyprland-fixes"
+license=('MIT')
+depends=('glibc')
+install=hyprland-fixes.install
+source=("$pkgname-$pkgver.tar.gz::https://github.com/example/$pkgname/archive/v$pkgver.tar.gz")
+sha256sums=('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef')
+
+package() {
+  cd "$pkgname-$pkgver"
+  install -Dm644 hyprland.conf "$pkgdir/usr/share/hyprland-fixes/hyprland.conf"
+}

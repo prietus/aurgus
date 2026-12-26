@@ -1,0 +1,19 @@
+# Maintainer: Example Person <person@example.org>
+pkgname=fsearch-bin
+pkgver=1.2.3
+pkgrel=2
+pkgdesc="Example package"
+arch=('x86_64')
+url="https://github.com/example/fsearch-bin"
+license=('MIT')
+depends=('glibc')
+source=("fsearch.deb::https://github.com/example/fsearch/releases/download/$pkgver/fsearch_${pkgver}_amd64.deb"
+        "linter")
+sha256sums=('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+            'SKIP')
+
+package() {
+  bsdtar -xf data.tar.zst -C "$pkgdir"
+  chmod +x "$srcdir/linter"
+  "$srcdir/linter" "$pkgdir"
+}

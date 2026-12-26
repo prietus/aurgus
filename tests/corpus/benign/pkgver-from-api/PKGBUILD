@@ -1,0 +1,23 @@
+# Maintainer: Example Person <person@example.org>
+pkgname=editor-nightly-bin
+pkgver=1.2.3
+pkgrel=1
+pkgdesc="Example package"
+arch=('x86_64')
+url="https://github.com/example/editor-nightly-bin"
+license=('MIT')
+depends=('gtk3')
+provides=('editor')
+conflicts=('editor')
+source=("editor-nightly.tar.gz::https://download.example.com/editor/nightly/linux-x64.tar.gz")
+sha256sums=('SKIP')
+
+pkgver() {
+  curl -s https://api.example.com/editor/nightly/latest | jq -r .version | tr - .
+}
+
+package() {
+  install -d "$pkgdir/opt/editor" "$pkgdir/usr/bin"
+  cp -r editor/* "$pkgdir/opt/editor/"
+  ln -s /opt/editor/bin/editor "$pkgdir/usr/bin/editor"
+}

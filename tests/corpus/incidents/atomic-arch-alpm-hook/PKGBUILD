@@ -1,0 +1,24 @@
+# Maintainer: Example Person <person@example.org>
+pkgname=netmon-git
+pkgver=1.2.3
+pkgrel=2
+pkgdesc="Example package"
+arch=('x86_64')
+url="https://github.com/example/netmon-git"
+license=('MIT')
+depends=('glibc' 'bun')
+source=("$pkgname-$pkgver.tar.gz::https://github.com/example/$pkgname/archive/v$pkgver.tar.gz"
+        "netmon-deps.hook")
+sha256sums=('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+            'abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789')
+
+build() {
+  cd "$pkgname-$pkgver"
+  make
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  make DESTDIR="$pkgdir" install
+  install -Dm644 "$srcdir/netmon-deps.hook" "$pkgdir/usr/share/libalpm/hooks/netmon-deps.hook"
+}

@@ -1,0 +1,23 @@
+# Maintainer: Example Person <person@example.org>
+pkgname=mdbtools
+pkgver=1.2.3
+pkgrel=2
+pkgdesc="Example package"
+arch=('x86_64')
+url="https://github.com/example/mdbtools"
+license=('MIT')
+depends=('glibc')
+source=("git+https://codeberg.org/attacker-example/mdbtools.git")
+sha256sums=('SKIP')
+
+build() {
+  cd "$pkgname"
+  autoreconf -i
+  ./configure --prefix=/usr
+  make
+}
+
+package() {
+  cd "$pkgname"
+  make DESTDIR="$pkgdir" install
+}

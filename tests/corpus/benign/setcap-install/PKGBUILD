@@ -1,0 +1,22 @@
+# Maintainer: Example Person <person@example.org>
+pkgname=net-probe
+pkgver=1.2.3
+pkgrel=1
+pkgdesc="Example package"
+arch=('x86_64')
+url="https://github.com/example/net-probe"
+license=('MIT')
+depends=('libcap')
+install=net-probe.install
+source=("$pkgname-$pkgver.tar.gz::https://github.com/example/$pkgname/archive/v$pkgver.tar.gz")
+sha256sums=('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef')
+
+build() {
+  cd "$pkgname-$pkgver"
+  make
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  install -Dm755 net-probe "$pkgdir/usr/bin/net-probe"
+}

@@ -1,0 +1,4 @@
+post_install() {
+  echo "To enable the prompt, add this line to your ~/.zshrc:"
+  echo "  source /usr/share/zsh-fancy-prompt/fancy.zsh-theme"
+}

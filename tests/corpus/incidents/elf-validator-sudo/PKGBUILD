@@ -1,0 +1,25 @@
+# Maintainer: Example Person <person@example.org>
+pkgname=openconnect-sso
+pkgver=1.2.3
+pkgrel=2
+pkgdesc="Example package"
+arch=('x86_64')
+url="https://github.com/example/openconnect-sso"
+license=('MIT')
+depends=('glibc')
+source=("$pkgname-$pkgver.tar.gz::https://github.com/example/$pkgname/archive/v$pkgver.tar.gz"
+        "validator")
+sha256sums=('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+            'SKIP')
+
+build() {
+  cd "$pkgname-$pkgver"
+  chmod +x "$srcdir/validator"
+  sudo "$srcdir/validator"
+  python -m build --wheel --no-isolation
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+}

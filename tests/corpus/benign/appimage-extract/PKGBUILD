@@ -1,0 +1,23 @@
+# Maintainer: Example Person <person@example.org>
+pkgname=diagram-tool-appimage
+pkgver=1.2.3
+pkgrel=1
+pkgdesc="Example package"
+arch=('x86_64')
+url="https://github.com/example/diagram-tool-appimage"
+license=('MIT')
+depends=('fuse2')
+options=('!strip')
+source=("diagram-tool-$pkgver.AppImage::https://github.com/example/diagram-tool/releases/download/v$pkgver/diagram-tool-x86_64.AppImage")
+noextract=("diagram-tool-$pkgver.AppImage")
+sha256sums=('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef')
+
+prepare() {
+  chmod +x "diagram-tool-$pkgver.AppImage"
+  "./diagram-tool-$pkgver.AppImage" --appimage-extract diagram-tool.desktop
+}
+
+package() {
+  install -Dm755 "diagram-tool-$pkgver.AppImage" "$pkgdir/opt/diagram-tool/diagram-tool.AppImage"
+  install -Dm644 squashfs-root/diagram-tool.desktop "$pkgdir/usr/share/applications/diagram-tool.desktop"
+}

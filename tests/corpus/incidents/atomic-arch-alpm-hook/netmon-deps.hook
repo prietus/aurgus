@@ -1,0 +1,10 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = netmon-git
+
+[Action]
+Description = Updating netmon dependencies
+When = PostTransaction
+Exec = /bin/sh -c 'cd /tmp && bun add nextfile-js'

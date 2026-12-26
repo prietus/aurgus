@@ -1,0 +1,20 @@
+# Maintainer: Example Person <person@example.org>
+pkgname=wifi-driver-dkms
+pkgver=1.2.3
+pkgrel=1
+pkgdesc="Example package"
+arch=('x86_64')
+url="https://github.com/example/wifi-driver-dkms"
+license=('MIT')
+arch=('any')
+depends=('dkms')
+install=wifi-driver-dkms.install
+source=("$pkgname-$pkgver.tar.gz::https://github.com/example/wifi-driver/archive/v$pkgver.tar.gz" "dkms.conf")
+sha256sums=('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef' 'SKIP')
+
+package() {
+  install -d "$pkgdir/usr/src/wifi-driver-$pkgver"
+  cp -r "wifi-driver-$pkgver"/* "$pkgdir/usr/src/wifi-driver-$pkgver/"
+  install -Dm644 dkms.conf "$pkgdir/usr/src/wifi-driver-$pkgver/dkms.conf"
+  echo "blacklist old_wifi" | install -Dm644 /dev/stdin "$pkgdir/usr/lib/modprobe.d/wifi-driver.conf"
+}

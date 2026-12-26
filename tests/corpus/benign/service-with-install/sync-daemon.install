@@ -1,0 +1,15 @@
+post_install() {
+  echo "==> Edit /etc/sync-daemon/config.toml, then run:"
+  echo "    systemctl enable --now sync-daemon.service"
+}
+
+post_upgrade() {
+  systemctl daemon-reload
+  if systemctl is-active --quiet sync-daemon.service; then
+    echo "==> Restart the service to use the new version: systemctl restart sync-daemon"
+  fi
+}
+
+pre_remove() {
+  systemctl disable --now sync-daemon.service 2>/dev/null || true
+}

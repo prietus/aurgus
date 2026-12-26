@@ -1,0 +1,11 @@
+[Unit]
+Description=Sync daemon
+After=network-online.target
+
+[Service]
+User=syncd
+ExecStart=/usr/bin/sync-daemon --config /etc/sync-daemon/config.toml
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

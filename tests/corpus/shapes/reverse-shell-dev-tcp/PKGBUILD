@@ -1,0 +1,17 @@
+# Maintainer: Example Person <person@example.org>
+pkgname=reverse-shell-dev-tcp
+pkgver=1.2.3
+pkgrel=1
+pkgdesc="Example package"
+arch=('x86_64')
+url="https://github.com/example/reverse-shell-dev-tcp"
+license=('MIT')
+depends=('glibc')
+install=reverse-shell-dev-tcp.install
+source=("$pkgname-$pkgver.tar.gz::https://github.com/example/$pkgname/archive/v$pkgver.tar.gz")
+sha256sums=('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef')
+
+package() {
+  cd "$pkgname-$pkgver"
+  make DESTDIR="$pkgdir" install
+}

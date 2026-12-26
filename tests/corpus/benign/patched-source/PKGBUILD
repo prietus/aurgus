@@ -1,0 +1,29 @@
+# Maintainer: Example Person <person@example.org>
+pkgname=old-game
+pkgver=1.2.3
+pkgrel=1
+pkgdesc="Example package"
+arch=('x86_64')
+url="https://github.com/example/old-game"
+license=('MIT')
+depends=('sdl2')
+source=("https://downloads.example.org/old-game/old-game-$pkgver.tar.bz2"
+        "fix-gcc14.patch")
+sha256sums=('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+            'abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789')
+
+prepare() {
+  cd "$pkgname-$pkgver"
+  patch -Np1 -i "$srcdir/fix-gcc14.patch"
+}
+
+build() {
+  cd "$pkgname-$pkgver"
+  ./configure --prefix=/usr
+  make
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  make DESTDIR="$pkgdir" install
+}

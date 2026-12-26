@@ -1,0 +1,7 @@
+post_install() {
+  echo "==> Reboot or run 'modprobe wifi_driver' to load the module."
+}
+
+post_remove() {
+  echo "==> The old module stays loaded until the next reboot."
+}

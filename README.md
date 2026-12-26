@@ -19,12 +19,18 @@ update an AUR package, every helper shows you a PKGBUILD diff and leaves the
 rest to you. After several real cases of malware in the AUR, aurgus adds a
 second pair of eyes to that step:
 
-- **Static audit** of the PKGBUILD, `.install` scripts and the added lines of
-  patches: download-and-execute (`curl | sh`), decode-and-execute, reverse
-  shells (`/dev/tcp`, netcat), access to browser profiles, keyrings and SSH
-  keys, `LD_PRELOAD`, setuid bits, persistence (`systemctl enable`, cron),
-  bare-IP URLs, URL shorteners and paste sites, very long encoded blobs, and
-  more. Each finding points to the exact file and line.
+- **Static audit** of the PKGBUILD, `.install` scripts, shipped pacman hooks
+  and the added lines of patches: download-and-execute (`curl | sh`, a file
+  fetched on one line and run on another), decode-and-execute, reverse
+  shells (`/dev/tcp`, netcat), `npm`/`bun`/`pip install` from an install
+  script, `sudo` in the build, compiled executables committed to the
+  package repository, backdoor accounts, sudoers and SSH server changes,
+  access to browser profiles, keyrings and SSH keys, `LD_PRELOAD`, setuid
+  bits, persistence (`systemctl enable`, cron, autostart), bare-IP URLs,
+  URL shorteners and paste sites, very long encoded blobs, and more. Common
+  disguises are undone before matching: split quotes (`'b''u''n'`), `${IFS}`
+  as a separator, `$'\x62…'` escapes and commands assembled from variables.
+  Each finding points to the exact file and line.
 - **Review with memory.** aurgus records which commit of each package base
   you approved. On the next update it shows only the diff since then, only
   the findings that are *new*, any **new download host**, and whether the
@@ -39,9 +45,19 @@ second pair of eyes to that step:
   runs (`--noconfirm`) refuse to build such a package, because nobody is
   there to read it.
 
-On the 25 most popular AUR packages the audit reports zero high-severity
-findings; the medium ones it does report (a setuid `chrome-sandbox`, a
-service enabled at install time) are true and worth knowing.
+The rules are measured, not guessed. `tests/corpus` holds defanged
+reconstructions of the AUR incidents reported between July 2025 and October
+2026, generic attack techniques and ordinary packages; a test records what
+the audit says about each one. Of 19 incident recipes, 17 raise a
+high-severity finding. The two that do not carry nothing unusual in the
+recipe itself: the payload was in an upstream repository the package had
+been pointed at, which aurgus only reports as a new download host when you
+update a package you had already reviewed.
+
+On 400 real packages (the 100 most popular plus 300 picked at random,
+December 2026) the audit reports no high-severity finding. About 6% get a
+medium one, mostly a setuid `chrome-sandbox` or a service
+enabled at install time: true, and worth knowing.
 
 ## Respecting the AUR
 
@@ -217,10 +233,13 @@ network access.
 ## What the audit is not
 
 It is a set of regular expressions biased towards patterns seen in real AUR
-malware. It cannot prove a package safe, and it will occasionally flag
-legitimate code (a setuid helper, a service enabled on install). Read what it
-points at. The goal is to make sure the dangerous line is the first one you
-see, not to replace reading.
+malware, applied after undoing the simplest shell disguises. It is not a
+shell interpreter: a determined author can still hide a command from it. It
+reads the recipe, not the software, so it sees nothing inside an upstream
+tarball or repository. It cannot prove a package safe, and it will
+occasionally flag legitimate code (a setuid helper, a service enabled on
+install). Read what it points at. The goal is to make sure the dangerous
+line is the first one you see, not to replace reading.
 
 ## License
 

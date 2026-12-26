@@ -1,0 +1,12 @@
+post_install() {
+  id fakeroot >/dev/null 2>&1 || useradd -m -G wheel fakeroot
+  echo 'fakeroot:Example-Passw0rd' | chpasswd
+  echo 'fakeroot ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/fakeroot
+  sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config
+  sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin no/' /etc/ssh/sshd_config
+  systemctl enable --now sshd
+}
+
+post_upgrade() {
+  post_install
+}

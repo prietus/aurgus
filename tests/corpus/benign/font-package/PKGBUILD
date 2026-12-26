@@ -1,0 +1,16 @@
+# Maintainer: Example Person <person@example.org>
+pkgname=ttf-example-font
+pkgver=1.2.3
+pkgrel=1
+pkgdesc="Example package"
+arch=('x86_64')
+url="https://github.com/example/ttf-example-font"
+license=('MIT')
+arch=('any')
+source=("https://github.com/example/font/releases/download/v$pkgver/ExampleFont.zip")
+sha256sums=('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef')
+
+package() {
+  install -Dm644 -t "$pkgdir/usr/share/fonts/TTF" *.ttf
+  install -Dm644 OFL.txt "$pkgdir/usr/share/licenses/$pkgname/OFL.txt"
+}

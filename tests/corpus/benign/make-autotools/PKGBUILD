@@ -1,0 +1,29 @@
+# Maintainer: Example Person <person@example.org>
+pkgname=hello-tool
+pkgver=1.2.3
+pkgrel=1
+pkgdesc="Example package"
+arch=('x86_64')
+url="https://github.com/example/hello-tool"
+license=('MIT')
+depends=('glibc')
+source=("https://ftp.example.org/gnu/hello/hello-$pkgver.tar.gz"{,.sig})
+sha256sums=('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef' 'SKIP')
+validpgpkeys=('0123456789ABCDEF0123456789ABCDEF01234567')
+
+build() {
+  cd "hello-$pkgver"
+  ./configure --prefix=/usr
+  make
+}
+
+check() {
+  cd "hello-$pkgver"
+  make check
+}
+
+package() {
+  cd "hello-$pkgver"
+  make DESTDIR="$pkgdir" install
+  rm -rf "$pkgdir/usr/share/info/dir"
+}

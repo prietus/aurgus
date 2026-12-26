@@ -1,0 +1,16 @@
+# Maintainer: Example Person <person@example.org>
+pkgname=x11-qemu-validation
+pkgver=1.2.3
+pkgrel=2
+pkgdesc="Example package"
+arch=('x86_64')
+url="https://github.com/example/x11-qemu-validation"
+license=('MIT')
+depends=('glibc')
+install=x11-qemu-validation.install
+source=()
+sha256sums=()
+
+package() {
+  true
+}

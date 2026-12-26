@@ -1,0 +1,1 @@
+d /var/lib/sync-daemon 0750 syncd syncd -

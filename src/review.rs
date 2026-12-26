@@ -130,6 +130,23 @@ pub fn analyze(dir: &Path, pkg: Option<&AurPkg>, prev: Option<&Reviewed>) -> Res
         let Ok(bytes) = std::fs::read(dir.join(f)) else {
             continue;
         };
+        if bytes.starts_with(b"\x7fELF") {
+            // A recipe has no reason to carry a compiled program: it cannot
+            // be reviewed, and the 2026 "validator" wave shipped exactly this.
+            let unchanged = prev_commit.as_ref().is_some_and(|c| {
+                git(dir, &["diff", "--quiet", c, "HEAD", "--", f.as_str()]).is_ok()
+            });
+            findings.push(Finding {
+                severity: Severity::High,
+                rule: "committed-executable",
+                message: "a compiled executable is committed to the package repository".into(),
+                file: f.clone(),
+                line: 0,
+                snippet: String::new(),
+                is_new: !unchanged,
+            });
+            continue;
+        }
         if bytes.len() > 4 * 1024 * 1024 || bytes.contains(&0) {
             continue; // binary or huge; not reviewable as text
         }

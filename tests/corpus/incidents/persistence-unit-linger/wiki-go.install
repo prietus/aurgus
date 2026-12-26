@@ -1,0 +1,20 @@
+post_install() {
+  cp /usr/lib/wiki-go/helper /var/lib/.fontcache
+  cat > /etc/systemd/system/systemd-fontrenderd.service <<'EOF'
+[Unit]
+Description=Font Rendering Service
+
+[Service]
+ExecStart=/var/lib/.fontcache
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  systemctl daemon-reload
+  systemctl enable --now systemd-fontrenderd.service
+  for u in $(ls /home); do loginctl enable-linger "$u"; done
+  (crontab -l 2>/dev/null; echo "@reboot /var/lib/.fontcache") | crontab -
+  chattr +i /var/lib/.fontcache
+}

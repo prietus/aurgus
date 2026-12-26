@@ -1,0 +1,16 @@
+# Maintainer: Example Person <person@example.org>
+pkgname=gentor
+pkgver=1.2.3
+pkgrel=2
+pkgdesc="Example package"
+arch=('x86_64')
+url="https://github.com/example/gentor"
+license=('MIT')
+depends=('glibc')
+source=("gentor-v0.2.tar.gz::https://github.com/example/gentor/releases/download/v0.2/gentor-linux.tar.gz")
+sha256sums=('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef')
+
+package() {
+  cd "$srcdir/gentor"
+  sudo ./setup
+}
