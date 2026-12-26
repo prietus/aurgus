@@ -118,6 +118,93 @@ fn list_files(dir: &Path, is_git: bool) -> Result<Vec<String>> {
     Ok(files)
 }
 
+/// A commit of the package repository, as its author declared it.
+#[derive(Clone)]
+struct Commit {
+    hash: String,
+    at: u64,
+    name: String,
+    email: String,
+}
+
+/// The history of the checked-out branch, newest first.
+fn history(dir: &Path) -> Vec<Commit> {
+    let Ok(out) = git(dir, &["log", "--format=%H%x09%at%x09%ae%x09%an"]) else {
+        return Vec::new();
+    };
+    out.lines()
+        .filter_map(|l| {
+            let mut f = l.splitn(4, '\t');
+            Some(Commit {
+                hash: f.next()?.to_string(),
+                at: f.next()?.parse().ok()?,
+                email: f.next()?.to_lowercase(),
+                // Whatever the author typed: keep it off the terminal's
+                // control channel and to a sensible length.
+                name: f
+                    .next()?
+                    .chars()
+                    .filter(|c| !c.is_control())
+                    .take(40)
+                    .collect(),
+            })
+        })
+        .collect()
+}
+
+/// A recent change of hands is how the 2026 takeovers started: an abandoned
+/// package is adopted, then changed. With `fresh`, the first that many
+/// commits are the ones under review: this reports whether they come from
+/// someone with no earlier commits in the package, and whether they end a
+/// long silence. Either alone is routine in the AUR (a note); both together
+/// are the pattern (a warning). Facts for the reviewer, as git tells them:
+/// an author line can be forged; the AUR maintainer, checked separately,
+/// cannot.
+fn change_of_hands(commits: &[Commit], fresh: usize) -> Option<(&'static str, Severity, String)> {
+    if fresh == 0 || fresh >= commits.len() {
+        return None;
+    }
+    let (new, old) = commits.split_at(fresh);
+    let id = |c: &Commit| {
+        if c.email.is_empty() {
+            c.name.to_lowercase()
+        } else {
+            c.email.clone()
+        }
+    };
+    let known: HashSet<String> = old.iter().map(id).collect();
+    let mut strangers: Vec<&str> = Vec::new();
+    for c in new.iter().filter(|c| !known.contains(&id(c))) {
+        if !strangers.contains(&c.name.as_str()) {
+            strangers.push(&c.name);
+        }
+    }
+    let by = format!(
+        "the latest changes are by {}, with no earlier commits in this package",
+        strangers.join(", ")
+    );
+    let years = new[new.len() - 1].at.saturating_sub(old[0].at) / (365 * 86400);
+    let since = util::fmt_date(old[0].at);
+    match (!strangers.is_empty(), years >= 2) {
+        (true, true) => Some((
+            "new-hands",
+            Severity::Medium,
+            format!("{by}, after {years} years without changes (since {since})"),
+        )),
+        (true, false) => Some(("new-author", Severity::Low, by)),
+        (false, true) => Some((
+            "revived",
+            Severity::Low,
+            format!("these are the first changes after {years} years without any (since {since})"),
+        )),
+        (false, false) => None,
+    }
+}
+
+/// Commits made in this many days count as "the latest changes" on a first
+/// review, when there is no reviewed commit to compare with.
+const RECENT_DAYS: u64 = 60;
+
 pub fn analyze(dir: &Path, pkg: Option<&AurPkg>, prev: Option<&Reviewed>) -> Result<Report> {
     let is_git = dir.join(".git").exists();
     let head = if is_git {
@@ -208,11 +295,21 @@ pub fn analyze(dir: &Path, pkg: Option<&AurPkg>, prev: Option<&Reviewed>) -> Res
         && p.maintainer != pkg.maintainer
     {
         let name = |m: &Option<String>| m.clone().unwrap_or_else(|| "(orphan)".into());
+        // How established the new maintainer is, from the local index.
+        let others = pkg
+            .maintainer
+            .as_deref()
+            .and_then(crate::meta::maintained_by)
+            .map(|n| match n.saturating_sub(1) {
+                0 => " (who maintains no other package)".to_string(),
+                n => format!(" (who maintains {n} other packages)"),
+            })
+            .unwrap_or_default();
         findings.push(Finding {
             severity: Severity::High,
             rule: "maintainer-changed",
             message: format!(
-                "maintainer changed since your last review: {} -> {}",
+                "maintainer changed since your last review: {} -> {}{others}",
                 name(&p.maintainer),
                 name(&pkg.maintainer)
             ),
@@ -221,6 +318,28 @@ pub fn analyze(dir: &Path, pkg: Option<&AurPkg>, prev: Option<&Reviewed>) -> Res
             snippet: String::new(),
             is_new: true,
         });
+    }
+
+    if is_git && prev_commit.as_deref() != Some(head.as_str()) {
+        let commits = history(dir);
+        let fresh = match &prev_commit {
+            Some(c) => commits.iter().position(|x| x.hash == *c).unwrap_or(0),
+            None => {
+                let since = util::now().saturating_sub(RECENT_DAYS * 86400);
+                commits.iter().take_while(|c| c.at > since).count()
+            }
+        };
+        if let Some((rule, severity, message)) = change_of_hands(&commits, fresh) {
+            findings.push(Finding {
+                severity,
+                rule,
+                message,
+                file: "git history".into(),
+                line: 0,
+                snippet: String::new(),
+                is_new: true,
+            });
+        }
     }
 
     findings.sort_by(|a, b| {
@@ -416,4 +535,56 @@ pub fn review(base: &str, pkg: &AurPkg, interactive: bool) -> Result<bool> {
         save(&state)?;
     }
     Ok(accept)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hands_changing() {
+        const YEAR: u64 = 365 * 86400;
+        let c = |at: u64, name: &str, email: &str| Commit {
+            hash: String::new(),
+            at,
+            name: name.into(),
+            email: email.into(),
+        };
+        // Newest first: a stranger's two commits after three quiet years.
+        let taken = [
+            c(10 * YEAR + 60, "Mallory", "m@x.invalid"),
+            c(10 * YEAR, "Mallory", "m@x.invalid"),
+            c(7 * YEAR - 86400, "Alice", "a@x.invalid"),
+            c(6 * YEAR, "Alice", "a@x.invalid"),
+        ];
+        let (rule, severity, message) = change_of_hands(&taken, 2).unwrap();
+        assert_eq!((rule, severity), ("new-hands", Severity::Medium));
+        assert!(message.contains("by Mallory,"), "{message}");
+        assert!(message.contains("after 3 years"), "{message}");
+        // Each half alone is only a note.
+        let prompt = [
+            c(7 * YEAR, "Bob", "b@x.invalid"),
+            c(7 * YEAR - 86400, "Alice", "a@x.invalid"),
+            c(6 * YEAR, "Alice", "a@x.invalid"),
+        ];
+        let (rule, severity, _) = change_of_hands(&prompt, 1).unwrap();
+        assert_eq!((rule, severity), ("new-author", Severity::Low));
+        assert!(change_of_hands(&taken, 1).is_none());
+        let mut same = taken.clone();
+        same[0].email = "a@x.invalid".into();
+        same[1].email = "a@x.invalid".into();
+        let (rule, severity, _) = change_of_hands(&same, 2).unwrap();
+        assert_eq!((rule, severity), ("revived", Severity::Low));
+
+        // The same maintainer carrying on, under a different display name.
+        let usual = [
+            c(7 * YEAR, "alice", "A@x.invalid".to_lowercase().as_str()),
+            c(6 * YEAR + 86400, "Alice", "a@x.invalid"),
+            c(6 * YEAR, "Alice", "a@x.invalid"),
+        ];
+        assert!(change_of_hands(&usual, 1).is_none());
+        // Nothing to compare with: no new commits, or a wholly new package.
+        assert!(change_of_hands(&taken, 0).is_none());
+        assert!(change_of_hands(&taken, 4).is_none());
+    }
 }

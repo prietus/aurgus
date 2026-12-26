@@ -34,7 +34,21 @@ second pair of eyes to that step:
 - **Review with memory.** aurgus records which commit of each package base
   you approved. On the next update it shows only the diff since then, only
   the findings that are *new*, any **new download host**, and whether the
-  **maintainer changed**.
+  **maintainer changed** (and how many other packages the new one has).
+- **Changes of hands.** The takeovers of 2026 began with an abandoned
+  package being adopted and then modified. aurgus reads the package's git
+  history and says so when the latest changes come from someone with no
+  earlier commits in it, after years without any. Each of those alone is
+  routine in the AUR and only a low-severity note; together they are a
+  warning. (Among 120 long-lived packages changed in the last 45 days, 4
+  show both.) Author lines in git can be forged; the maintainer recorded
+  by the AUR cannot, and is checked separately.
+- **Typosquats.** `yyay`, `paur`, `dropbpx`: when a package you ask for is
+  less than three months old, has almost no votes and its name is one
+  typing slip away from a well-known one (a swapped, missing or doubled
+  letter, a neighbouring key), aurgus says which name it resembles and
+  asks, with "no" as the default, before anything is downloaded. On the
+  whole AUR that question would come up for about 1 package in 750.
 - **Honest signals, not scores.** Being new, having few votes or being
   orphaned is the normal state of most of the AUR and says nothing about a
   package's intent. aurgus shows those facts as neutral, dim tags

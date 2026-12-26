@@ -5,6 +5,7 @@ mod config;
 mod devel;
 mod history;
 mod install;
+mod lookalike;
 mod meta;
 mod ops;
 mod pacman;

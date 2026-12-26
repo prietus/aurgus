@@ -2,6 +2,8 @@
 //! PGP keys -> build (makepkg) -> install (pacman -U), in dependency order.
 
 use crate::args::Args;
+use crate::lookalike::Known;
+use crate::meta;
 use crate::pacman;
 use crate::review;
 use crate::rpc::{AurPkg, Client};
@@ -428,6 +430,55 @@ fn build_and_install(
 }
 
 /// Installs AUR packages (exact pkgnames) and their dependencies.
+/// Typosquats: asks before going on with a package the user named that is
+/// young, unvoted and one slip of the keyboard away from a well-known name.
+/// Packages already installed were chosen long ago and are not asked about.
+fn confirm_names(
+    client: &mut Client,
+    roots: &[AurPkg],
+    installed: &HashMap<String, String>,
+) -> Result<bool> {
+    if meta::age().is_none() {
+        // First use: the comparison needs the list of AUR packages.
+        let _ = meta::refresh(client, false);
+    }
+    let Some(known) = Known::load() else {
+        println!(
+            "{}",
+            dim("no local AUR index: package names were not checked for typosquats")
+        );
+        return Ok(true);
+    };
+    for p in roots.iter().filter(|p| !installed.contains_key(&p.name)) {
+        let like = known.lookalikes(p);
+        if like.is_empty() {
+            continue;
+        }
+        let tags = signals::tags(p);
+        util::warn(&format!(
+            "{} is not {}, but its name is very close to it{}",
+            bold(&p.name),
+            like.iter().map(bold).collect::<Vec<_>>().join(" or "),
+            if tags.is_empty() {
+                String::new()
+            } else {
+                format!(" ({})", tags.join(", "))
+            }
+        ));
+        println!(
+            "    {}",
+            dim("malicious packages are published under misspelled names of popular ones")
+        );
+        if !util::ask(
+            &format!("Is {} really the package you want?", p.name),
+            false,
+        )? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 pub fn install(client: &mut Client, targets: &[String], opts: &Opts) -> Result<i32> {
     if targets.is_empty() {
         return Ok(0);
@@ -465,6 +516,9 @@ pub fn install(client: &mut Client, targets: &[String], opts: &Opts) -> Result<i
     if roots.is_empty() {
         println!(" there is nothing to do");
         return Ok(0);
+    }
+    if !confirm_names(client, &roots, &installed)? {
+        return Ok(1);
     }
 
     let plan = resolve(client, roots, opts)?;

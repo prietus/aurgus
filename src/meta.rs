@@ -184,6 +184,21 @@ fn parse_index(keep: impl Fn(&str, &str) -> bool + Copy) -> Result<Option<Vec<Au
     Ok(Some(out))
 }
 
+/// Every package in the local index, or `None` when there is no index.
+pub fn all() -> Option<Vec<AurPkg>> {
+    parse_index(|_, _| true).ok().flatten()
+}
+
+/// How many packages `maintainer` has in the local index, if there is one.
+pub fn maintained_by(maintainer: &str) -> Option<usize> {
+    let all = all()?;
+    Some(
+        all.iter()
+            .filter(|p| p.maintainer.as_deref() == Some(maintainer))
+            .count(),
+    )
+}
+
 /// Names in the local index starting with `prefix` (for shell completion).
 pub fn names_with_prefix(prefix: &str) -> Vec<String> {
     let Ok(text) = std::fs::read_to_string(index_path()) else {
