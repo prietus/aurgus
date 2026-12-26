@@ -796,13 +796,16 @@ aurgus options:
   --gendb          record the current upstream commits of installed -git packages
   --noreview       don't ask to review clean packages (high-severity
                    audit findings are always shown and asked about)
+  --nosandbox      build without isolation (by default the build cannot read
+                   your home directory nor, once the sources are fetched,
+                   use the network; needs bubblewrap)
   --clean          clean build (makepkg --cleanbuild)
   --nocheck        skip check() and checkdepends
   --gen-config     print an example configuration file
 
 Configuration file: {config}
   Create it with `aurgus --gen-config > file`. Flags on the command line
-  always win; negated forms (--nodevel, --review, --noclean, --check)
+  always win; negated forms (--nodevel, --review, --noclean, --check, --sandbox)
   override values set in the file.
 
 Anything else is passed to pacman (with sudo when needed).

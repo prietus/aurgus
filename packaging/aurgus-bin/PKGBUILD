@@ -9,7 +9,8 @@ license=('GPL-3.0-or-later')
 depends=('pacman' 'git' 'coreutils')
 optdepends=('sudo: privilege elevation'
             'doas: privilege elevation'
-            'gnupg: import PGP keys needed to verify sources')
+            'gnupg: import PGP keys needed to verify sources'
+            'bubblewrap: build packages in a sandbox')
 provides=("${pkgname%-bin}")
 conflicts=("${pkgname%-bin}")
 _name="${pkgname%-bin}-$pkgver"

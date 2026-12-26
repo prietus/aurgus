@@ -23,6 +23,10 @@ pub struct Reviewed {
     /// (typical of -git packages with a stale static pkgver) is not an update.
     #[serde(default)]
     pub built_last_modified: Option<u64>,
+    /// The sandboxed build only worked with network access (it downloads
+    /// dependencies while compiling), so the next one starts with it.
+    #[serde(default)]
+    pub build_needs_network: bool,
 }
 
 /// Records that `base` was just built from the AUR entry last modified at
@@ -34,6 +38,20 @@ pub fn mark_built(base: &str, last_modified: u64) -> Result<()> {
         save(&state)?;
     }
     Ok(())
+}
+
+/// Remembers that building `base` needs the network.
+pub fn mark_needs_network(base: &str) -> Result<()> {
+    let mut state = load();
+    if let Some(r) = state.get_mut(base) {
+        r.build_needs_network = true;
+        save(&state)?;
+    }
+    Ok(())
+}
+
+pub fn needs_network(base: &str) -> bool {
+    load().get(base).is_some_and(|r| r.build_needs_network)
 }
 
 pub fn load() -> HashMap<String, Reviewed> {
@@ -384,6 +402,7 @@ pub fn review(base: &str, pkg: &AurPkg, interactive: bool) -> Result<bool> {
     };
 
     if accept {
+        let build_needs_network = state.get(base).is_some_and(|r| r.build_needs_network);
         state.insert(
             base.to_string(),
             Reviewed {
@@ -391,6 +410,7 @@ pub fn review(base: &str, pkg: &AurPkg, interactive: bool) -> Result<bool> {
                 maintainer: pkg.maintainer.clone(),
                 at: util::now(),
                 built_last_modified: None,
+                build_needs_network,
             },
         );
         save(&state)?;

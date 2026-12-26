@@ -5,6 +5,7 @@ use crate::args::Args;
 use crate::pacman;
 use crate::review;
 use crate::rpc::{AurPkg, Client};
+use crate::sandbox::{self, Sandbox};
 use crate::signals;
 use crate::util::{self, bold, clone_dir, dim, green, msg};
 use crate::vercmp::vercmp;
@@ -21,6 +22,7 @@ pub struct Opts {
     pub nocheck: bool,
     pub review: bool,
     pub clean: bool,
+    pub sandbox: bool,
 }
 
 impl Opts {
@@ -32,6 +34,7 @@ impl Opts {
             nocheck: !a.flag("check", !c.nocheck),
             review: a.flag("review", c.review.unwrap_or(true)),
             clean: a.flag("clean", c.clean),
+            sandbox: a.flag("sandbox", c.sandbox.unwrap_or(true)),
         }
     }
 }
@@ -303,44 +306,93 @@ fn build_and_install(
 ) -> Result<()> {
     let dir = clone_dir(base);
     msg(&format!("Building {base}"));
-    let makepkg = |clean: bool| -> Result<bool> {
-        let mut cmd = Command::new("makepkg");
-        cmd.current_dir(&dir).args(["--syncdeps", "--force"]);
-        if clean {
-            cmd.arg("--cleanbuild");
-        }
-        if opts.nocheck {
-            cmd.arg("--nocheck");
-        }
-        if util::noconfirm() {
-            cmd.arg("--noconfirm");
-        }
-        Ok(cmd.status().context("failed to run makepkg")?.success())
+    let sandbox = if opts.sandbox {
+        Sandbox::new(&dir, base)?
+    } else {
+        None
     };
+    let mut flags = vec!["--force"];
+    if opts.nocheck {
+        flags.push("--nocheck");
+    }
+    if util::noconfirm() {
+        flags.push("--noconfirm");
+    }
+    let build = |clean: bool| -> Result<bool> {
+        let Some(sb) = &sandbox else {
+            let mut cmd = Command::new("makepkg");
+            cmd.current_dir(&dir).arg("--syncdeps").args(&flags);
+            if clean {
+                cmd.arg("--cleanbuild");
+            }
+            return Ok(cmd.status().context("failed to run makepkg")?.success());
+        };
+        let known = review::needs_network(base);
+        if known {
+            println!(
+                "{}",
+                dim("building with network access: this package needed it last time")
+            );
+        }
+        let used_network = sb.build(&flags, clean, known, || {
+            util::warn(&format!(
+                "the build of {base} failed with the network switched off; many builds \
+                 download their dependencies while compiling"
+            ));
+            util::ask(
+                "Retry with network access? (your files stay out of reach)",
+                true,
+            )
+        })?;
+        if used_network == Some(true) && !known {
+            review::mark_needs_network(base)?;
+        }
+        Ok(used_network.is_some())
+    };
+    if sandbox.is_some() {
+        sandbox::install_missing_deps(&dir, opts.nocheck)?;
+    }
     // A reused src/ keeps untracked leftovers of earlier builds (old wheels,
     // objects...), a common cause of failures that a clean build fixes.
     let reused = !opts.clean && dir.join("src").exists();
-    if !makepkg(opts.clean)? {
+    if !build(opts.clean)? {
         if !reused {
             bail!("makepkg failed for {base}");
         }
         util::warn(&format!(
             "the build of {base} reused files left by a previous build, which may be the cause"
         ));
-        if !util::ask("Retry with a clean build (makepkg --cleanbuild)?", true)? || !makepkg(true)?
-        {
+        if !util::ask("Retry with a clean build (makepkg --cleanbuild)?", true)? || !build(true)? {
             bail!("makepkg failed for {base}");
         }
     }
 
-    let out = Command::new("makepkg")
-        .current_dir(&dir)
+    // Asking makepkg for the file names sources the PKGBUILD again, which
+    // the build could have rewritten: this stays inside the sandbox too.
+    let mut list = match &sandbox {
+        Some(sb) => sb.makepkg(false),
+        None => {
+            let mut c = Command::new("makepkg");
+            c.current_dir(&dir);
+            c
+        }
+    };
+    let out = list
         .arg("--packagelist")
+        .stderr(Stdio::inherit())
         .output()?;
     let files: Vec<PathBuf> = String::from_utf8_lossy(&out.stdout)
         .lines()
         .map(PathBuf::from)
         .collect();
+    if let Some(sb) = &sandbox
+        && let Some(f) = files.iter().find(|f| !sb.is_output(f))
+    {
+        bail!(
+            "the build of {base} reports a package file outside its build directory: {}",
+            f.display()
+        );
+    }
 
     let (mut as_deps, mut as_default) = (Vec::new(), Vec::new());
     for p in plan.pkgs.values().filter(|p| p.package_base == base) {

@@ -10,7 +10,8 @@ depends=('pacman' 'git' 'coreutils')
 makedepends=('cargo')
 optdepends=('sudo: privilege elevation'
             'doas: privilege elevation'
-            'gnupg: import PGP keys needed to verify sources')
+            'gnupg: import PGP keys needed to verify sources'
+            'bubblewrap: build packages in a sandbox')
 provides=("${pkgname%-git}")
 conflicts=("${pkgname%-git}")
 source=("${pkgname%-git}::git+${url}.git")

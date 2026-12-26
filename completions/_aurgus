@@ -31,6 +31,7 @@ _aurgus() {
         '--review[ask to review every package]' '--noreview[do not ask to review clean packages]'
         '--clean[clean build (makepkg --cleanbuild)]' '--noclean[reuse build directories]'
         '--check[run check()]' '--nocheck[skip check() and checkdepends]'
+        '--sandbox[build in a sandbox]' '--nosandbox[build without isolation]'
         '--devel[check upstream of -git packages]' '--nodevel[do not check -git packages]'
         '--gendb[record upstream commits of installed -git packages]'
         '--gen-config[print an example configuration file]'

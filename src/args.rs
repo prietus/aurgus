@@ -16,6 +16,8 @@ const OWN_LONGS: &[&str] = &[
     "nocheck",
     "devel",
     "nodevel",
+    "sandbox",
+    "nosandbox",
     "gendb",
     "gen-config",
 ];

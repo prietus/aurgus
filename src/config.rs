@@ -21,6 +21,8 @@ pub struct Config {
     pub sudo: Option<String>,
     /// Pager used to view files during review.
     pub pager: Option<String>,
+    /// Build inside a bubblewrap sandbox (false = --nosandbox).
+    pub sandbox: Option<bool>,
     /// Package archive for `history rollback` ("none" disables it).
     pub archive: Option<String>,
 }
@@ -41,6 +43,11 @@ pub const EXAMPLE: &str = "\
 
 # Skip check() and checkdepends
 #nocheck = false
+
+# Build inside a sandbox (needs bubblewrap): the build cannot read your home
+# directory and, after the sources are downloaded, cannot use the network.
+# false is the same as --nosandbox
+#sandbox = true
 
 # Directory where AUR repositories are cloned and built
 #builddir = ~/.cache/aurgus/clone
@@ -113,6 +120,10 @@ pub fn parse(text: &str) -> (Config, Vec<String>) {
             },
             "clean" | "cleanbuild" => match as_bool(v) {
                 Some(b) => c.clean = b,
+                None => bad(),
+            },
+            "sandbox" => match as_bool(v) {
+                Some(b) => c.sandbox = Some(b),
                 None => bad(),
             },
             "nocheck" => match as_bool(v) {

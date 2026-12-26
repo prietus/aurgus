@@ -59,6 +59,35 @@ December 2026) the audit reports no high-severity finding. About 6% get a
 medium one, mostly a setuid `chrome-sandbox` or a service
 enabled at install time: true, and worth knowing.
 
+## Builds are isolated
+
+The audit reads the recipe; it cannot read what the recipe downloads. So
+when [bubblewrap](https://github.com/containers/bubblewrap) is installed,
+aurgus also runs `makepkg` in a sandbox:
+
+- The build sees an **empty home directory** that exists only for that
+  build. Your SSH keys, keyrings, browser profiles, tokens and shell history
+  are not there to be read, and the environment is reduced to what a build
+  needs (no agent or session-bus sockets).
+- The system is **read-only**; the build can write to its own directory,
+  to the directories your `makepkg.conf` names and to ccache if you use it.
+- **The network is off while compiling.** Sources are downloaded, verified
+  and `prepare()` runs with network access; `build()`, `check()` and
+  `package()` run without it. Many builds do download dependencies while
+  compiling (Go modules, npm): when that step fails, aurgus asks whether to
+  repeat it with the network, still without your files, and remembers the
+  answer for that package.
+- `sudo` does not work inside it, and the package's `.git` directory is
+  read-only, so a build cannot plant something for aurgus to run later.
+
+Signed sources still verify: the sandbox gets a copy of your *public*
+keyring. `--nosandbox` (or `sandbox = false`) turns it all off; without
+bubblewrap aurgus warns and builds the old way.
+
+What it does not cover: the content of the package and its install script
+are installed and run as root by pacman afterwards. That is what the audit
+of `.install` files and hooks is for.
+
 ## Respecting the AUR
 
 The AUR allows about 4000 RPC requests per IP per day. aurgus is designed
@@ -102,8 +131,9 @@ pacman (with `sudo` when needed, never run aurgus as root).
 
 Options: `--aur` / `--repo` restrict an operation to one side; `--noreview`
 skips the prompt for packages with no new findings; `--clean` builds from a
-clean tree; `--nocheck` skips `check()`; `--devel` checks `-git` packages.
-Each has a negated form (`--review`, `--noclean`, `--check`, `--nodevel`)
+clean tree; `--nocheck` skips `check()`; `--devel` checks `-git` packages;
+`--nosandbox` builds without isolation. Each has a negated form (`--review`,
+`--noclean`, `--check`, `--nodevel`, `--sandbox`)
 that overrides the configuration file. `--ignore` and pacman.conf's
 `IgnorePkg` (globs included) are respected.
 
@@ -180,6 +210,7 @@ mkdir -p ~/.config/aurgus && aurgus --gen-config > ~/.config/aurgus/aurgus.conf
 | `review` | ask to review packages with no new findings | `true` |
 | `clean` | `makepkg --cleanbuild` | `false` |
 | `nocheck` | skip `check()` and checkdepends | `false` |
+| `sandbox` | build inside a bubblewrap sandbox | `true` |
 | `builddir` | where package bases are cloned and built | `~/.cache/aurgus/clone` |
 | `sudo` | privilege elevation command (`doas`, `run0`...) | `sudo` |
 | `pager` | pager for `f` in the review prompt | `$PAGER` or `less` |
@@ -224,7 +255,8 @@ makepkg -si
 Or, once you have aurgus, with aurgus itself: `aurgus -S aurgus-git`.
 
 Build dependencies: `cargo` (Rust stable). Runtime: `pacman`, `git`,
-`coreutils`; optionally `sudo`/`doas` and `gnupg`.
+`coreutils`; optionally `sudo`/`doas`, `gnupg` and `bubblewrap` (for
+isolated builds).
 
 Shell completion for bash, zsh and fish is installed by the package. It
 completes package names from the repos and the local AUR index without any

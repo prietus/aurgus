@@ -10,6 +10,7 @@ mod ops;
 mod pacman;
 mod review;
 mod rpc;
+mod sandbox;
 mod signals;
 mod util;
 mod vercmp;
