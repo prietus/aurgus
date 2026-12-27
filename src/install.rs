@@ -320,6 +320,9 @@ fn build_and_install(
     if util::noconfirm() {
         flags.push("--noconfirm");
     }
+    // Once the user has allowed the network for this build, a second attempt
+    // (the clean build) does not fail offline and ask again.
+    let allowed = std::cell::Cell::new(false);
     let build = |clean: bool| -> Result<bool> {
         let Some(sb) = &sandbox else {
             let mut cmd = Command::new("makepkg");
@@ -336,15 +339,17 @@ fn build_and_install(
                 dim("building with network access: this package needed it last time")
             );
         }
-        let used_network = sb.build(&flags, clean, known, || {
+        let used_network = sb.build(&flags, clean, known || allowed.get(), || {
             util::warn(&format!(
                 "the build of {base} failed with the network switched off; many builds \
                  download their dependencies while compiling"
             ));
-            util::ask(
+            let yes = util::ask(
                 "Retry with network access? (your files stay out of reach)",
                 true,
-            )
+            )?;
+            allowed.set(yes);
+            Ok(yes)
         })?;
         if used_network == Some(true) && !known {
             review::mark_needs_network(base)?;
