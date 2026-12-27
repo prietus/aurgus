@@ -21,6 +21,8 @@ pub struct Config {
     pub sudo: Option<String>,
     /// Pager used to view files during review.
     pub pager: Option<String>,
+    /// Show the whole output of sandboxed builds (--buildoutput).
+    pub buildoutput: bool,
     /// Build inside a bubblewrap sandbox (false = --nosandbox).
     pub sandbox: Option<bool>,
     /// Package archive for `history rollback` ("none" disables it).
@@ -48,6 +50,11 @@ pub const EXAMPLE: &str = "\
 # directory and, after the sources are downloaded, cannot use the network.
 # false is the same as --nosandbox
 #sandbox = true
+
+# Sandboxed builds show makepkg's progress and a single status line; the
+# complete output goes to ~/.cache/aurgus/log/<package>.log. true shows it
+# all on screen instead (--buildoutput)
+#buildoutput = false
 
 # Directory where AUR repositories are cloned and built
 #builddir = ~/.cache/aurgus/clone
@@ -124,6 +131,10 @@ pub fn parse(text: &str) -> (Config, Vec<String>) {
             },
             "sandbox" => match as_bool(v) {
                 Some(b) => c.sandbox = Some(b),
+                None => bad(),
+            },
+            "buildoutput" => match as_bool(v) {
+                Some(b) => c.buildoutput = b,
                 None => bad(),
             },
             "nocheck" => match as_bool(v) {

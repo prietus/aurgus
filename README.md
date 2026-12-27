@@ -94,6 +94,16 @@ aurgus also runs `makepkg` in a sandbox:
 - `sudo` does not work inside it, and the package's `.git` directory is
   read-only, so a build cannot plant something for aurgus to run later.
 
+A sandboxed build shows makepkg's progress and one status line with what
+the compiler is doing; the complete output goes to
+`~/.cache/aurgus/log/<package>.log` (`--buildoutput` shows it all). When a
+step fails for a reason aurgus recognises, it says so in a line instead of
+leaving a page of stack traces: a build that wanted the network gets the
+question above, and one that failed on top of files left by an earlier
+build is repeated from clean sources, which aurgus then does from the
+start for that package. Only a build that really fails shows its last
+lines and where the log is.
+
 Signed sources still verify: the sandbox gets a copy of your *public*
 keyring. `--nosandbox` (or `sandbox = false`) turns it all off; without
 bubblewrap aurgus warns and builds the old way.
@@ -146,8 +156,9 @@ pacman (with `sudo` when needed, never run aurgus as root).
 Options: `--aur` / `--repo` restrict an operation to one side; `--noreview`
 skips the prompt for packages with no new findings; `--clean` builds from a
 clean tree; `--nocheck` skips `check()`; `--devel` checks `-git` packages;
-`--nosandbox` builds without isolation. Each has a negated form (`--review`,
-`--noclean`, `--check`, `--nodevel`, `--sandbox`)
+`--nosandbox` builds without isolation; `--buildoutput` shows the whole
+build output. Each has a negated form (`--review`, `--noclean`, `--check`,
+`--nodevel`, `--sandbox`, `--nobuildoutput`)
 that overrides the configuration file. `--ignore` and pacman.conf's
 `IgnorePkg` (globs included) are respected.
 
@@ -225,6 +236,7 @@ mkdir -p ~/.config/aurgus && aurgus --gen-config > ~/.config/aurgus/aurgus.conf
 | `clean` | `makepkg --cleanbuild` | `false` |
 | `nocheck` | skip `check()` and checkdepends | `false` |
 | `sandbox` | build inside a bubblewrap sandbox | `true` |
+| `buildoutput` | show the whole output of sandboxed builds | `false` |
 | `builddir` | where package bases are cloned and built | `~/.cache/aurgus/clone` |
 | `sudo` | privilege elevation command (`doas`, `run0`...) | `sudo` |
 | `pager` | pager for `f` in the review prompt | `$PAGER` or `less` |

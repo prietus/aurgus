@@ -18,6 +18,7 @@
 //! the package, and its install script, are installed and run as root by
 //! pacman afterwards. That is what the static audit is for.
 
+use crate::buildlog::{Log, Outcome};
 use crate::pacman;
 use crate::util;
 use anyhow::{Context, Result};
@@ -66,6 +67,16 @@ const PROXY_ENV: &[&str] = &[
     "ALL_PROXY",
     "NO_PROXY",
 ];
+
+/// How a build went.
+pub struct Built {
+    /// The last makepkg step that ran.
+    pub last: Outcome,
+    /// Whether build(), check() and package() ran with network access.
+    pub network: bool,
+    /// Whether it was built from freshly extracted sources.
+    pub clean: bool,
+}
 
 pub struct Sandbox {
     real_home: PathBuf,
@@ -320,44 +331,53 @@ impl Sandbox {
 
     /// Builds the package in two steps: download, verify, extract and
     /// prepare() with the network, then build(), check() and package()
-    /// without it. If that second step fails and `allow_network` agrees, it
-    /// is repeated with the network (still without the user's files).
-    /// `with_network` skips the offline attempt.
-    ///
-    /// `None` if the build failed, else whether the network was needed.
+    /// without it. If that second step fails and `allow_network` agrees
+    /// (it is given what the failed step said), the build starts over from
+    /// clean sources, since the failed attempt left a half-built tree, with
+    /// the network (still without the user's files). `with_network` skips
+    /// the offline attempt.
     pub fn build(
         &self,
+        log: &Log,
         flags: &[&str],
         clean: bool,
         with_network: bool,
-        allow_network: impl FnOnce() -> Result<bool>,
-    ) -> Result<Option<bool>> {
-        let run = |mut cmd: Command| -> Result<bool> {
-            Ok(cmd.status().context("failed to run makepkg")?.success())
+        allow_network: impl FnOnce(&Outcome) -> Result<bool>,
+    ) -> Result<Built> {
+        let fetch = |clean: bool| {
+            let mut cmd = self.makepkg(true);
+            cmd.arg("--nobuild").args(flags);
+            if clean {
+                cmd.arg("--cleanbuild");
+            }
+            log.run(cmd)
         };
-        let mut fetch = self.makepkg(true);
-        fetch.arg("--nobuild").args(flags);
-        if clean {
-            fetch.arg("--cleanbuild");
-        }
-        if !run(fetch)? {
-            return Ok(None);
-        }
         let compile = |network: bool| {
             let mut cmd = self.makepkg(network);
             cmd.arg("--noextract").args(flags);
-            run(cmd)
+            log.run(cmd)
         };
+        let built = |last: Outcome, network: bool, clean: bool| Built {
+            last,
+            network,
+            clean,
+        };
+        let fetched = fetch(clean)?;
+        if !fetched.ok {
+            return Ok(built(fetched, true, clean));
+        }
         if with_network {
-            return Ok(compile(true)?.then_some(true));
+            return Ok(built(compile(true)?, true, clean));
         }
-        if compile(false)? {
-            return Ok(Some(false));
+        let offline = compile(false)?;
+        if offline.ok || !allow_network(&offline)? {
+            return Ok(built(offline, false, clean));
         }
-        if allow_network()? && compile(true)? {
-            return Ok(Some(true));
+        let fetched = fetch(true)?;
+        if !fetched.ok {
+            return Ok(built(fetched, true, true));
         }
-        Ok(None)
+        Ok(built(compile(true)?, true, true))
     }
 
     /// Whether `file` is somewhere a build is expected to leave its packages.
@@ -505,7 +525,7 @@ package() {{ install -Dm644 /dev/null "$pkgdir/usr/share/sandbox-probe/x"; }}
             dir.join("PKGBUILD"),
             "pkgname=sandbox-net\npkgver=1\npkgrel=1\narch=(any)\n\
              prepare() { curl -s -m 20 -o /dev/null https://archlinux.org; }\n\
-             build() { curl -s -m 20 -o /dev/null https://archlinux.org; }\n\
+             build() { curl -sS -m 20 -o /dev/null https://archlinux.org; }\n\
              package() { install -Dm644 /dev/null \"$pkgdir/usr/share/sandbox-net/x\"; }\n",
         )
         .unwrap();
@@ -513,26 +533,32 @@ package() {{ install -Dm644 /dev/null "$pkgdir/usr/share/sandbox-probe/x"; }}
             .unwrap()
             .expect("bubblewrap is not usable here");
         let flags = ["--force", "--nodeps"];
-        let refused = sb.build(&flags, false, false, || Ok(false)).unwrap();
-        let mut asked = false;
+        let log = Log::new("sandbox-net-test", true).unwrap();
+        let refused = sb.build(&log, &flags, false, false, |_| Ok(false)).unwrap();
+        let mut seen = None;
         let allowed = sb
-            .build(&flags, false, false, || {
-                asked = true;
+            .build(&log, &flags, false, false, |failed| {
+                seen = Some(failed.network_error.is_some());
                 Ok(true)
             })
             .unwrap();
         let direct = sb
-            .build(&flags, false, true, || panic!("not asked"))
+            .build(&log, &flags, false, true, |_| panic!("not asked"))
             .unwrap();
+        let _ = std::fs::remove_file(log.path());
         drop(sb);
         let _ = std::fs::remove_dir_all(&dir);
-        assert_eq!(
-            refused, None,
+        assert!(
+            !refused.last.ok,
             "the build reached the network without being allowed"
         );
-        assert!(asked);
-        assert_eq!(allowed, Some(true));
-        assert_eq!(direct, Some(true));
+        assert_eq!(
+            seen,
+            Some(true),
+            "the failure was not recognised as a network one"
+        );
+        assert!(allowed.last.ok && allowed.network && allowed.clean);
+        assert!(direct.last.ok && direct.network && !direct.clean);
     }
 
     /// With signed sources the sandbox gets the public keys and nothing

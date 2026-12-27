@@ -799,13 +799,16 @@ aurgus options:
   --nosandbox      build without isolation (by default the build cannot read
                    your home directory nor, once the sources are fetched,
                    use the network; needs bubblewrap)
+  --buildoutput    show the whole output of a sandboxed build (by default:
+                   makepkg's progress and one status line; the rest goes to
+                   ~/.cache/aurgus/log/<package>.log)
   --clean          clean build (makepkg --cleanbuild)
   --nocheck        skip check() and checkdepends
   --gen-config     print an example configuration file
 
 Configuration file: {config}
   Create it with `aurgus --gen-config > file`. Flags on the command line
-  always win; negated forms (--nodevel, --review, --noclean, --check, --sandbox)
+  always win; negated forms (--nodevel, --review, --noclean, --check, --sandbox, --nobuildoutput)
   override values set in the file.
 
 Anything else is passed to pacman (with sudo when needed).

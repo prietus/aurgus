@@ -1,6 +1,7 @@
 mod archive;
 mod args;
 mod audit;
+mod buildlog;
 mod config;
 mod devel;
 mod history;

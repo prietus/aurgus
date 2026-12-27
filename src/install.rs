@@ -2,6 +2,7 @@
 //! PGP keys -> build (makepkg) -> install (pacman -U), in dependency order.
 
 use crate::args::Args;
+use crate::buildlog::Log;
 use crate::lookalike::Known;
 use crate::meta;
 use crate::pacman;
@@ -25,6 +26,7 @@ pub struct Opts {
     pub review: bool,
     pub clean: bool,
     pub sandbox: bool,
+    pub buildoutput: bool,
 }
 
 impl Opts {
@@ -37,6 +39,7 @@ impl Opts {
             review: a.flag("review", c.review.unwrap_or(true)),
             clean: a.flag("clean", c.clean),
             sandbox: a.flag("sandbox", c.sandbox.unwrap_or(true)),
+            buildoutput: a.flag("buildoutput", c.buildoutput),
         }
     }
 }
@@ -320,57 +323,87 @@ fn build_and_install(
     if util::noconfirm() {
         flags.push("--noconfirm");
     }
-    // Once the user has allowed the network for this build, a second attempt
-    // (the clean build) does not fail offline and ask again.
-    let allowed = std::cell::Cell::new(false);
-    let build = |clean: bool| -> Result<bool> {
-        let Some(sb) = &sandbox else {
-            let mut cmd = Command::new("makepkg");
-            cmd.current_dir(&dir).arg("--syncdeps").args(&flags);
-            if clean {
-                cmd.arg("--cleanbuild");
-            }
-            return Ok(cmd.status().context("failed to run makepkg")?.success());
-        };
-        let known = review::needs_network(base);
-        if known {
-            println!(
-                "{}",
-                dim("building with network access: this package needed it last time")
-            );
-        }
-        let used_network = sb.build(&flags, clean, known || allowed.get(), || {
-            util::warn(&format!(
-                "the build of {base} failed with the network switched off; many builds \
-                 download their dependencies while compiling"
-            ));
-            let yes = util::ask(
-                "Retry with network access? (your files stay out of reach)",
-                true,
-            )?;
-            allowed.set(yes);
-            Ok(yes)
-        })?;
-        if used_network == Some(true) && !known {
-            review::mark_needs_network(base)?;
-        }
-        Ok(used_network.is_some())
-    };
-    if sandbox.is_some() {
-        sandbox::install_missing_deps(&dir, opts.nocheck)?;
-    }
     // A reused src/ keeps untracked leftovers of earlier builds (old wheels,
-    // objects...), a common cause of failures that a clean build fixes.
-    let reused = !opts.clean && dir.join("src").exists();
-    if !build(opts.clean)? {
-        if !reused {
-            bail!("makepkg failed for {base}");
+    // objects, test environments...), a common cause of failures that a
+    // clean build fixes.
+    let clean = opts.clean || review::needs_clean(base);
+    let reused = !clean && dir.join("src").exists();
+    match &sandbox {
+        None => {
+            let build = |clean: bool| -> Result<bool> {
+                let mut cmd = Command::new("makepkg");
+                cmd.current_dir(&dir).arg("--syncdeps").args(&flags);
+                if clean {
+                    cmd.arg("--cleanbuild");
+                }
+                Ok(cmd.status().context("failed to run makepkg")?.success())
+            };
+            if !build(clean)? {
+                if !reused {
+                    bail!("makepkg failed for {base}");
+                }
+                util::warn(&format!(
+                    "the build of {base} reused files left by a previous build, which may be the cause"
+                ));
+                if !util::ask("Retry with a clean build (makepkg --cleanbuild)?", true)?
+                    || !build(true)?
+                {
+                    bail!("makepkg failed for {base}");
+                }
+            }
         }
-        util::warn(&format!(
-            "the build of {base} reused files left by a previous build, which may be the cause"
-        ));
-        if !util::ask("Retry with a clean build (makepkg --cleanbuild)?", true)? || !build(true)? {
-            bail!("makepkg failed for {base}");
+        Some(sb) => {
+            sandbox::install_missing_deps(&dir, opts.nocheck)?;
+            let log = Log::new(base, opts.buildoutput)?;
+            let known = review::needs_network(base);
+            if known {
+                println!(
+                    "    {}",
+                    dim("with network access while compiling: this package needs it")
+                );
+            }
+            let mut built = sb.build(&log, &flags, clean, known, |failed| {
+                // Not an error to dwell on: say what happened in a line.
+                match &failed.network_error {
+                    Some(line) => {
+                        println!(
+                            "    {base} downloads more while it compiles, and the network is \
+                             off at that point:"
+                        );
+                        println!("    {}", dim(format!("│ {line}")));
+                    }
+                    None => {
+                        failed.print_tail(12);
+                        println!(
+                            "    the build failed with the network off; that may be the cause"
+                        );
+                    }
+                }
+                util::ask(
+                    "Build it with network access? (your files stay out of reach)",
+                    true,
+                )
+            })?;
+            if !built.last.ok && reused && !built.clean {
+                println!(
+                    "    {}",
+                    dim(
+                        "that failed on top of an earlier build of this package: trying again from clean sources"
+                    )
+                );
+                built = sb.build(&log, &flags, true, built.network, |_| Ok(false))?;
+                if built.last.ok {
+                    review::mark_needs_clean(base)?;
+                }
+            }
+            if !built.last.ok {
+                built.last.print_tail(25);
+                println!("    complete output: {}", log.path().display());
+                bail!("makepkg failed for {base}");
+            }
+            if built.network && !known {
+                review::mark_needs_network(base)?;
+            }
         }
     }
 

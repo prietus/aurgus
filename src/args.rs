@@ -18,6 +18,8 @@ const OWN_LONGS: &[&str] = &[
     "nodevel",
     "sandbox",
     "nosandbox",
+    "buildoutput",
+    "nobuildoutput",
     "gendb",
     "gen-config",
 ];

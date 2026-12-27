@@ -27,6 +27,10 @@ pub struct Reviewed {
     /// dependencies while compiling), so the next one starts with it.
     #[serde(default)]
     pub build_needs_network: bool,
+    /// The build fails on what its previous build left in src/ (a test
+    /// environment, say), so it starts from clean sources.
+    #[serde(default)]
+    pub build_needs_clean: bool,
 }
 
 /// Records that `base` was just built from the AUR entry last modified at
@@ -48,6 +52,20 @@ pub fn mark_needs_network(base: &str) -> Result<()> {
         save(&state)?;
     }
     Ok(())
+}
+
+/// Remembers that `base` cannot be built over a previous build.
+pub fn mark_needs_clean(base: &str) -> Result<()> {
+    let mut state = load();
+    if let Some(r) = state.get_mut(base) {
+        r.build_needs_clean = true;
+        save(&state)?;
+    }
+    Ok(())
+}
+
+pub fn needs_clean(base: &str) -> bool {
+    load().get(base).is_some_and(|r| r.build_needs_clean)
 }
 
 pub fn needs_network(base: &str) -> bool {
@@ -522,6 +540,7 @@ pub fn review(base: &str, pkg: &AurPkg, interactive: bool) -> Result<bool> {
 
     if accept {
         let build_needs_network = state.get(base).is_some_and(|r| r.build_needs_network);
+        let build_needs_clean = state.get(base).is_some_and(|r| r.build_needs_clean);
         state.insert(
             base.to_string(),
             Reviewed {
@@ -530,6 +549,7 @@ pub fn review(base: &str, pkg: &AurPkg, interactive: bool) -> Result<bool> {
                 at: util::now(),
                 built_last_modified: None,
                 build_needs_network,
+                build_needs_clean,
             },
         );
         save(&state)?;

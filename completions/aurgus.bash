@@ -32,7 +32,7 @@ _aurgus() {
     esac
 
     if [[ $cur == --* ]]; then
-        local common="--aur --repo --review --noreview --clean --noclean --check --nocheck --sandbox --nosandbox --devel --nodevel --gendb --gen-config --help --noconfirm --confirm --needed --asdeps --asexplicit --ignore --ignoregroup --config --root --dbpath --cachedir --color --verbose --debug --quiet"
+        local common="--aur --repo --review --noreview --clean --noclean --check --nocheck --sandbox --nosandbox --buildoutput --nobuildoutput --devel --nodevel --gendb --gen-config --help --noconfirm --confirm --needed --asdeps --asexplicit --ignore --ignoregroup --config --root --dbpath --cachedir --color --verbose --debug --quiet"
         case $op in
             S) COMPREPLY=($(compgen -W "$common --sysupgrade --refresh --search --info --list --clean --groups --print --downloadonly --overwrite" -- "$cur")) ;;
             Q) COMPREPLY=($(compgen -W "$common --upgrades --foreign --explicit --deps --info --list --search --file --owns --unrequired --native --changelog --check" -- "$cur")) ;;
