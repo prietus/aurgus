@@ -318,6 +318,11 @@ impl Sandbox {
             c.args(["--setenv", var, &v]);
         }
         c.args(["--setenv", "SHELL", "/bin/bash"]);
+        // Only the user's own id exists inside the sandbox, so the real
+        // chown to root that fakeroot attempts under package() fails with
+        // EINVAL (bsdtar unpacking a .deb, `install -o root`). fakeroot
+        // records the ownership either way; this stops the real attempt.
+        c.args(["--setenv", "FAKEROOTDONTTRYCHOWN", "1"]);
         c.arg("--");
         c
     }
@@ -475,7 +480,14 @@ build() {{
   probe test -n "$SSH_AUTH_SOCK$DBUS_SESSION_BUS_ADDRESS$XDG_RUNTIME_DIR"
   probe touch "$HOME/scratch-is-fine"
 }}
-package() {{ install -Dm644 /dev/null "$pkgdir/usr/share/sandbox-probe/x"; }}
+package() {{
+  install -Dm644 /dev/null "$pkgdir/usr/share/sandbox-probe/x"
+  # What packages that repack a .deb do: files owned by root, kept as such.
+  install -o root -g root -m644 /dev/null "$pkgdir/usr/share/sandbox-probe/owned"
+  chown 0:0 "$pkgdir/usr/share/sandbox-probe/x"
+  mkdir t && touch t/f && bsdtar -cf t.tar --uid 0 --gid 0 -C t f
+  bsdtar -xpf t.tar -C "$pkgdir/usr/share/sandbox-probe"
+}}
 "#,
                 secret = secret.display()
             ),
