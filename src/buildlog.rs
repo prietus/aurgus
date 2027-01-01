@@ -12,6 +12,7 @@ use std::collections::VecDeque;
 use std::io::{IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::{Duration, Instant};
 
 /// What a failed step said that shows it wanted the network.
 const NETWORK_ERRORS: &[&str] = &[
@@ -32,6 +33,14 @@ const NETWORK_ERRORS: &[&str] = &[
     "failed to connect to",
 ];
 const TAIL: usize = 200;
+/// With the network off, a step still reporting network errors this long
+/// after its first one is retrying, and will go on for minutes before it
+/// fails the same way: it is stopped.
+const RETRYING: Duration = if cfg!(test) {
+    Duration::from_millis(300)
+} else {
+    Duration::from_secs(10)
+};
 
 pub struct Outcome {
     pub ok: bool,
@@ -128,8 +137,9 @@ impl Log {
         &self.path
     }
 
-    /// Runs `cmd` to the end, appending its output to the log.
-    pub fn run(&self, mut cmd: Command) -> Result<Outcome> {
+    /// Runs `cmd` to the end, appending its output to the log. `offline`
+    /// says it runs without network: if it keeps retrying, it is stopped.
+    pub fn run(&self, mut cmd: Command, offline: bool) -> Result<Outcome> {
         let mut log = std::fs::OpenOptions::new().append(true).open(&self.path)?;
         let (mut reader, writer) = std::io::pipe()?;
         cmd.stdout(writer.try_clone()?).stderr(writer);
@@ -147,14 +157,22 @@ impl Log {
         let mut status_shown = false;
         let mut pending: Vec<u8> = Vec::new();
         let mut buf = [0u8; 8192];
+        let mut first_network_error: Option<Instant> = None;
+        let retrying = std::cell::Cell::new(false);
         let mut line_done = |raw: &[u8], whole: bool| {
             let line = plain(&String::from_utf8_lossy(raw));
             if line.trim().is_empty() {
                 return;
             }
             if whole {
-                if out.network_error.is_none() && network_error(&line) {
-                    out.network_error = Some(line.trim().to_string());
+                if network_error(&line) {
+                    if out.network_error.is_none() {
+                        out.network_error = Some(line.trim().to_string());
+                    }
+                    let first = *first_network_error.get_or_insert_with(Instant::now);
+                    if offline && first.elapsed() >= RETRYING {
+                        retrying.set(true);
+                    }
                 }
                 if out.tail.len() == TAIL {
                     out.tail.pop_front();
@@ -201,6 +219,16 @@ impl Log {
                 } else {
                     pending.push(b);
                 }
+            }
+            if retrying.get() {
+                // Takes everything in the sandbox with it.
+                let _ = child.kill();
+                let _ = writeln!(
+                    log,
+                    "\naurgus: stopped this step: it kept retrying the network, which is off"
+                );
+                pending.clear();
+                break;
             }
         }
         line_done(&pending, true);
@@ -258,7 +286,7 @@ mod tests {
             "-c",
             "echo one; echo 'npm error code ENETUNREACH' >&2; echo three; exit 3",
         ]);
-        let out = log.run(cmd).unwrap();
+        let out = log.run(cmd, true).unwrap();
         let text = std::fs::read_to_string(&log.path).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
         assert!(!out.ok);
@@ -268,5 +296,36 @@ mod tests {
         );
         assert_eq!(out.tail, ["one", "npm error code ENETUNREACH", "three"]);
         assert_eq!(text.lines().count(), 3);
+    }
+
+    /// A step that keeps retrying the network is stopped when the network
+    /// is off, and left alone otherwise.
+    #[test]
+    fn stops_a_retry_loop() {
+        let dir = std::env::temp_dir().join(format!("aurgus-retry-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let log = Log {
+            path: dir.join("x.log"),
+            verbose: true,
+            announced: Default::default(),
+        };
+        std::fs::write(&log.path, "").unwrap();
+        let run = |offline: bool| {
+            let mut cmd = Command::new("sh");
+            cmd.args([
+                "-c",
+                "for i in 1 2 3 4 5 6 7 8 9 10; do \
+                 echo 'warning: spurious network error: Could not resolve host: x.invalid'; \
+                 sleep 0.2; done; echo done",
+            ]);
+            log.run(cmd, offline).unwrap()
+        };
+        let stopped = run(true);
+        let finished = run(false);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(!stopped.ok && stopped.network_error.is_some());
+        assert!(stopped.tail.len() < 10, "{:?}", stopped.tail);
+        assert!(finished.ok);
+        assert_eq!(finished.tail.back().map(String::as_str), Some("done"));
     }
 }

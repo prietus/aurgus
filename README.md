@@ -90,7 +90,9 @@ aurgus also runs `makepkg` in a sandbox:
   `package()` run without it. Many builds do download dependencies while
   compiling (Go modules, npm): when that step fails, aurgus asks whether to
   repeat it with the network, still without your files, and remembers the
-  answer for that package.
+  answer for that package. That question comes at once: tools that would
+  retry for minutes before giving up (cargo, npm, pip) are told not to, and
+  a step that keeps retrying anyway is stopped.
 - `sudo` does not work inside it, and the package's `.git` directory is
   read-only, so a build cannot plant something for aurgus to run later.
 

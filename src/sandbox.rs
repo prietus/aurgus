@@ -68,6 +68,16 @@ const PROXY_ENV: &[&str] = &[
     "NO_PROXY",
 ];
 
+/// Set while the network is off, so that tools which would otherwise retry
+/// for minutes (cargo: almost four; npm: more than one) fail at their first
+/// attempt, with the error that tells the cause. They change nothing for a
+/// build that has what it needs.
+const OFFLINE_ENV: &[(&str, &str)] = &[
+    ("CARGO_NET_RETRY", "0"),
+    ("npm_config_fetch_retries", "0"),
+    ("PIP_RETRIES", "0"),
+];
+
 /// How a build went.
 pub struct Built {
     /// The last makepkg step that ran.
@@ -323,6 +333,11 @@ impl Sandbox {
         // EINVAL (bsdtar unpacking a .deb, `install -o root`). fakeroot
         // records the ownership either way; this stops the real attempt.
         c.args(["--setenv", "FAKEROOTDONTTRYCHOWN", "1"]);
+        if !network {
+            for (var, value) in OFFLINE_ENV {
+                c.args(["--setenv", var, value]);
+            }
+        }
         c.arg("--");
         c
     }
@@ -355,12 +370,12 @@ impl Sandbox {
             if clean {
                 cmd.arg("--cleanbuild");
             }
-            log.run(cmd)
+            log.run(cmd, false)
         };
         let compile = |network: bool| {
             let mut cmd = self.makepkg(network);
             cmd.arg("--noextract").args(flags);
-            log.run(cmd)
+            log.run(cmd, !network)
         };
         let built = |last: Outcome, network: bool, clean: bool| Built {
             last,
